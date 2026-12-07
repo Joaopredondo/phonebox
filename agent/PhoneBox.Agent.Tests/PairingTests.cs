@@ -7,6 +7,33 @@ public sealed class PairingTests
     private const long Now = 1_800_000_000_000;
 
     [Fact]
+    public void ExtraLanHostsAreNormalizedAndDeduplicated()
+    {
+        var hosts = Lan.NormalizeExtraHosts([
+            " 10.20.30.40 ",
+            "10.20.30.40",
+            "172.16.0.8",
+            "172.15.0.8",
+            "192.168.50.9",
+            "100.64.1.2",
+            "8.8.8.8",
+            "router.local",
+            "127.0.0.1",
+        ]);
+        Assert.Equal(["10.20.30.40", "172.16.0.8", "192.168.50.9", "100.64.1.2"], hosts);
+    }
+
+    [Fact]
+    public void ExtraLanHostsAreAppendedAfterDetectedAddresses()
+    {
+        var hosts = Lan.MergeAddresses(
+            ["192.168.1.10", "10.0.0.10"],
+            ["100.64.0.10"],
+            ["10.0.0.10", "192.168.50.20", "8.8.8.8"]);
+        Assert.Equal(["192.168.1.10", "10.0.0.10", "100.64.0.10", "192.168.50.20"], hosts);
+    }
+
+    [Fact]
     public void ACodeWorksOnceAndCountsTheClaim()
     {
         var codes = new PairingCodes();

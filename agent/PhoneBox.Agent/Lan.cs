@@ -96,8 +96,39 @@ public static class Lan
         }
     }
 
-    /// <summary>Addresses the phone can try: private LAN IPv4 addresses first, then Tailscale (100.64.0.0/10).</summary>
-    public static IReadOnlyList<string> Addresses()
+    internal static bool AcceptedExtraAddress(IPAddress address)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = address.GetAddressBytes();
+        return b[0] == 10
+            || (b[0] == 172 && b[1] is >= 16 and <= 31)
+            || (b[0] == 192 && b[1] == 168)
+            || (b[0] == 100 && b[1] is >= 64 and <= 127);
+    }
+
+    internal static List<string> NormalizeExtraHosts(IEnumerable<string>? hosts)
+    {
+        var result = new List<string>();
+        foreach (var host in hosts ?? [])
+        {
+            if (host is null) continue;
+            if (!IPAddress.TryParse(host.Trim(), out var address) || !AcceptedExtraAddress(address)) continue;
+            var normalized = address.ToString();
+            if (!result.Contains(normalized)) result.Add(normalized);
+            if (result.Count == 8) break;
+        }
+        return result;
+    }
+
+    internal static IReadOnlyList<string> MergeAddresses(IReadOnlyList<string> lan,
+        IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts)
+    {
+        var result = lan.Concat(tailscale).Concat(NormalizeExtraHosts(extraHosts)).Distinct().ToList();
+        return result;
+    }
+
+    /// <summary>Addresses the phone can try: private LAN IPv4 addresses, Tailscale (100.64.0.0/10), then configured extras.</summary>
+    public static IReadOnlyList<string> Addresses(IEnumerable<string>? extraHosts = null)
     {
         var lan = new List<string>();
         var tailscale = new List<string>();
@@ -117,7 +148,7 @@ public static class Lan
                 else if (b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168)) lan.Add(ua.Address.ToString());
             }
         }
-        return lan.Concat(tailscale).Distinct().ToList();
+        return MergeAddresses(lan, tailscale, extraHosts);
     }
 
     /// <summary>

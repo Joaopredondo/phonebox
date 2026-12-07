@@ -365,7 +365,7 @@ app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) =>
         port = lanCfg.Port,
         token = lan.Token,
         fingerprint = Lan.Fingerprint(lanCert),
-        hosts = Lan.Addresses(),
+        hosts = Lan.Addresses(lan.ExtraHosts),
         macs = WakeOnLan.LocalMacs(),
     });
 });
@@ -376,10 +376,11 @@ app.MapGet("/api/wake/macs", () => Results.Json(new { macs = WakeOnLan.LocalMacs
 // Pairing without USB (see PairingCodes). Start and cancel are local only (settings page); the phone claims over Wi-Fi.
 app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
 {
-    if (!cfg.Get().Lan.Enabled || lanCert is null)
-        return Results.Json(new { enabled = false, configured = cfg.Get().Lan.Enabled });
+    var lan = cfg.Get().Lan;
+    if (!lan.Enabled || lanCert is null)
+        return Results.Json(new { enabled = false, configured = lan.Enabled });
     var (code, expiresAt, attempt) = codes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-    var hosts = Lan.Addresses();
+    var hosts = Lan.Addresses(lan.ExtraHosts);
     var fingerprint = Lan.Fingerprint(lanCert);
     var link = PairingCodes.Link(Environment.MachineName, fingerprint, lanCfg.Port, hosts, code);
     var apk = $"https://github.com/ersinkoc/phonebox/releases/download/v{AppPaths.Version}/PhoneBox-{AppPaths.Version}.apk";
@@ -414,7 +415,7 @@ app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
         ? cfg.Get().Lan.Enabled && cfg.Get().Lan.Port != lanCfg.Port
         : cfg.Get().Lan.Enabled != (lanCert is not null) || (lanCert is not null && cfg.Get().Lan.Port != lanCfg.Port),
     portProblem = lanPortProblem,
-    hosts = Lan.Addresses(),
+    hosts = Lan.Addresses(cfg.Get().Lan.ExtraHosts),
     fingerprint = lanCert is null ? null : Lan.Fingerprint(lanCert),
 }));
 
@@ -1875,7 +1876,7 @@ public partial class Program
             port = lanPort,
             token = lan.Token,
             fingerprint = Lan.Fingerprint(lanCert),
-            hosts = Lan.Addresses(),
+            hosts = Lan.Addresses(lan.ExtraHosts),
             macs = WakeOnLan.LocalMacs(),
         });
     }
