@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux, Spectrum bars: the **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux
+  always showed everything the computer plays. The agent reads only the shown player's own stream with
+  `parec --monitor-stream` (PipeWire, behind Show sound levels on Linux), so Discord, a game or a system sound no
+  longer move the bars. The bars stay silent while the player is paused, and follow a swipe to another player. The
+  capture has the same guards as the output's: if the stream goes away, it is never moved to a microphone. The
+  option no longer says "Windows:" (24 languages).
+
 - Linux, Now Playing: the volume row now changes the playing app's own volume on Linux too, as it already did on Windows (#1178).
   Before, Linux always changed the whole computer's volume, so turning down a YouTube video also turned down Discord. The agent now matches the MPRIS player
   name (firefox, spotify, vlc) with the app's PulseAudio / PipeWire streams. For KDE's browser integration it uses
