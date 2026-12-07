@@ -722,6 +722,9 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         var process = _parec;
         _parec = null;
         _stream = null;
+        // the next capture (another player's stream) must not show this one's last samples as its own
+        Interlocked.Exchange(ref _lastAudio, 0);
+        lock (_ring) { Array.Clear(_ring); _ringPos = 0; }
         _timer?.Dispose();
         _timer = null;
         _frame = null;
