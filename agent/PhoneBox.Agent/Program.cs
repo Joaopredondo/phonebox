@@ -1018,6 +1018,11 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     // before it lets a restart, an update or Quit finish.
     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
     var ct = linked.Token;
+    var (streamPort, streamHttps, streamMethod, streamPath, streamOrigin, streamAuth, streamDeviceId) = (
+        ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method, ctx.Request.Path,
+        ctx.Request.Headers.Origin.ToString(), ctx.Request.Headers.Authorization.ToString(),
+        ctx.Request.Headers["X-PhoneBox-Device"].ToString());
+    bool StillAuthorized() => streamPort == Port || gate.PhoneAllowed(streamPort, streamHttps, streamMethod, streamPath, streamOrigin, streamAuth, streamDeviceId);
     var isPhone = ctx.Request.Headers.ContainsKey("X-PhoneBox-App");
     var frames = RequestGate.IsIosApp(ctx.Request.Headers) ? iosStateFrames : stateFrames;
     var via = ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == Port ? "local" : "Wi-Fi";
@@ -1045,7 +1050,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         var lastSpec = 0L;
         var lastState = 0L;
         var tick = 0;
-        while (!ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && StillAuthorized())
         {
             foreach (var e in push.Since(seq)) { await Send("event", e); seq = e.Seq; }
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -1301,7 +1306,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
 {
     var c = cfg.Get();
     var seen = PhoneRegistry.All().ToDictionary(p => p.Id);
-    var ids = seen.Keys.Union(c.Phones.Select(p => p.Id));
+    var ids = seen.Keys.Union(c.Phones.Select(p => p.Id)).Where(id => !c.IsPhoneBlocked(id));
     return Results.Json(ids.Select(id => new
     {
         id,
@@ -1314,6 +1319,25 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         name = c.Phones.FirstOrDefault(p => p.Id == id)?.Name,
         pages = c.Phones.FirstOrDefault(p => p.Id == id)?.Pages,
     }).OrderByDescending(p => p.lastSeen ?? 0));
+});
+
+static IResult PhoneAccessResponse(PhoneAccess.Result r, ConfigStore cfg) => r.Status switch
+{
+    200 => Results.Json(new { ok = true, version = r.Version, blockedPhoneIds = r.BlockedPhoneIds, phones = r.Phones }),
+    409 => Results.Json(new { error = r.Error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict),
+    _ => Results.BadRequest(new { error = r.Error }),
+};
+
+app.MapPost("/api/phones/{id}/disconnect", (string id, HttpRequest req, ConfigStore cfg) =>
+{
+    long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: true, expected), cfg);
+});
+
+app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore cfg) =>
+{
+    long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected), cfg);
 });
 
 app.MapGet("/api/art", (MediaMonitor media) =>

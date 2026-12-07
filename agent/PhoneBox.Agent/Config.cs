@@ -61,6 +61,11 @@ public sealed class AgentConfig
     public ChargeConfig Charge { get; set; } = new();
     /// <summary>Per-phone settings when several phones use this agent: a name and which pages each one shows.</summary>
     public List<PhoneConfig> Phones { get; set; } = [];
+    /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
+    public List<string> BlockedPhoneIds { get; set; } = [];
+
+    internal bool IsPhoneBlocked(string? deviceId) =>
+        !string.IsNullOrWhiteSpace(deviceId) && BlockedPhoneIds.Contains(deviceId, StringComparer.Ordinal);
     /// <summary>iCalendar feeds for the Agenda widget; the URLs are secrets and never go to the phone.</summary>
     public List<CalendarSource> Calendars { get; set; } = [];
     /// <summary>RSS and Atom feeds for the Feeds widget; like the calendars, the addresses never go to the phone.</summary>
@@ -1146,6 +1151,8 @@ public sealed partial class ConfigStore(string path)
             ? Cap(plexToken, 256) : null;
         c.IgnoredDeviceSerials = (c.IgnoredDeviceSerials ?? []).Select(s => s?.Trim())
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        c.BlockedPhoneIds = (c.BlockedPhoneIds ?? []).Select(s => s?.Trim())
+            .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(50).ToList();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
         c.WorkBuddy ??= new();

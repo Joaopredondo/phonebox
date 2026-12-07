@@ -51,9 +51,10 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
     /// same ones <see cref="InvokeAsync"/> makes. A stream that stays open asks again with what its request carried, so a
     /// key that is revoked (a new Wi-Fi key, Wi-Fi turned off, a phone unplugged) ends it. Never true for the local port.
     /// </summary>
-    public bool PhoneAllowed(int port, bool isHttps, string method, PathString path, string origin, string? authorization)
+    public bool PhoneAllowed(int port, bool isHttps, string method, PathString path, string origin, string? authorization, string? deviceId = null)
     {
         if (!isHttps) return false;
+        if (config.Get().IsPhoneBlocked(deviceId)) return false;
         if (port == usb.Port) return usb.Authorize(method, path, origin, authorization) == UsbLink.Access.Allowed;
         if (lanPort is { } wifi && port == wifi)
             return Lan.AuthorizeRequest(config.Get().Lan, method, path, origin, authorization, null) == Lan.LanAccess.Phone;
@@ -106,13 +107,20 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                 return;
             }
         }
+        var deviceId = ctx.Request.Headers.TryGetValue("X-PhoneBox-Device", out var device) ? device.ToString() : null;
+        var fromPhonePort = ctx.Connection.LocalPort == usb.Port || (lanPort is { } phoneLan && ctx.Connection.LocalPort == phoneLan);
+        if (fromPhonePort && !Lan.IsPairingClaim(ctx.Request.Method, ctx.Request.Path) && config.Get().IsPhoneBlocked(deviceId))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls
         // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497)
         if (ctx.Request.Headers.ContainsKey("X-PhoneBox-App"))
             Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        if (ctx.Request.Headers.TryGetValue("X-PhoneBox-Device", out var device))
+        if (deviceId is not null)
         {
-            var problem = PhoneRegistry.Touch(device.ToString(), ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
+            var problem = PhoneRegistry.Touch(deviceId, ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
                 ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == localPort ? "local" : "Wi-Fi", ctx.Request.Headers["X-PhoneBox-WebView"].ToString());
             if (problem is not null) log.LogWarning("WebView: {Problem}", problem);
         }
