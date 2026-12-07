@@ -115,7 +115,6 @@ public static class Lan
             if (!IPAddress.TryParse(host.Trim(), out var address) || !AcceptedExtraAddress(address)) continue;
             var normalized = address.ToString();
             if (!result.Contains(normalized)) result.Add(normalized);
-            if (result.Count == 8) break;
         }
         return result;
     }
