@@ -121,7 +121,8 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         if (deviceId is not null)
         {
             var problem = PhoneRegistry.Touch(deviceId, ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
-                ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == localPort ? "local" : "Wi-Fi", ctx.Request.Headers["X-PhoneBox-WebView"].ToString());
+                ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == localPort ? "local" : "Wi-Fi", ctx.Request.Headers["X-PhoneBox-WebView"].ToString(),
+                ctx.Request.Headers["X-PhoneBox-WebView-Engine"].ToString());
             if (problem is not null) log.LogWarning("WebView: {Problem}", problem);
         }
         // Only Android app versions are compared against the APK release in UpdateService.Status(): the iOS app has its
