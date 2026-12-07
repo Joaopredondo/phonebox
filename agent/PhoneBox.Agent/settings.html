@@ -1211,7 +1211,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
       <div class="card" data-status="hermes.sessions" data-area="ai">
         <h3 data-i18n="s.hermes.title">Hermes sessions</h3>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show recent Hermes Agent sessions on the AI sessions widget (off by default). Hermes keeps its sessions in a SQLite store ($HERMES_HOME/state.db, %LOCALAPPDATA%\hermes on Windows), read read-only while this is on. Only session metadata and token counters are kept; messages, prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show recent Hermes Agent sessions on the AI sessions widget (off by default). Hermes keeps its sessions in SQLite stores opened read-only while this is on: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Only session metadata and token counters are kept; messages, prompts, replies and tool arguments are never shown, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.sessions" aria-labelledby="hermesSessionsLabel"><span></span></label> <span id="hermesSessionsLabel" data-i18n="s.hermes.sessions">Show Hermes sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="hermes.shareSessionTitles"> <span data-i18n="s.hermes.shareSessionTitles">Show Hermes session titles on the phone (Hermes writes a title for each session)</span></label>
       </div>

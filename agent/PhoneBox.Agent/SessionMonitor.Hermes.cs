@@ -37,7 +37,10 @@ public sealed partial class SessionMonitor
         if (File.Exists(main)) yield return main;
         var profiles = Path.Combine(root, "profiles");
         if (!Directory.Exists(profiles)) yield break;
-        foreach (var dir in Directory.EnumerateDirectories(profiles))
+        IEnumerable<string> dirs;
+        try { dirs = Directory.EnumerateDirectories(profiles).ToList(); }
+        catch (Exception) { yield break; }
+        foreach (var dir in dirs)
         {
             var db = Path.Combine(dir, "state.db");
             if (File.Exists(db)) yield return db;
@@ -65,7 +68,7 @@ public sealed partial class SessionMonitor
             }
             catch (Exception ex) { log.LogDebug("hermes sessions ({Db}): {Msg}", db, ex.Message); }
         }
-        return rows.Values.OrderByDescending(s => s.Since);
+        return rows.Values.OrderByDescending(s => s.Since).Take(HermesMaxSessions);
     }
 
     private IEnumerable<AgentSession> ReadHermesDatabase(string db, double cutoffSeconds, long now, bool titles)

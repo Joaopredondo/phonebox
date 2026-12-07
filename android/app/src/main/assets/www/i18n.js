@@ -733,7 +733,7 @@
       's.vibe.sessions': 'Show Vibe sessions',
       's.vibe.shareSessionTitles': 'Show Vibe session titles on the phone (Vibe writes a title for each session)',
       's.hermes.title': 'Hermes sessions',
-      's.hermes.hint': 'Show recent Hermes Agent sessions on the AI sessions widget (off by default). Hermes keeps its sessions in a SQLite store ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes on Windows), read read-only while this is on. Only session metadata and token counters are kept; messages, prompts, replies and tool arguments are never shown, stored or sent.',
+      's.hermes.hint': 'Show recent Hermes Agent sessions on the AI sessions widget (off by default). Hermes keeps its sessions in SQLite stores opened read-only while this is on: $HERMES_HOME/state.db (%LOCALAPPDATA%\\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Only session metadata and token counters are kept; messages, prompts, replies and tool arguments are never shown, stored or sent.',
       's.hermes.sessions': 'Show Hermes sessions',
       's.hermes.shareSessionTitles': 'Show Hermes session titles on the phone (Hermes writes a title for each session)',
       's.vibe.approvalsHint': 'Mistral Vibe permission prompts reach the phone through the agent\'s loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.',

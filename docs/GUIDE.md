@@ -878,13 +878,13 @@ runs both agents lists both. When `$PI_CODING_AGENT_DIR` points at Gentle Shell'
 and only as Gentle Shell, never twice.
 
 Hermes sessions (opt-in: **Settings › General › Hermes sessions**, off by default) show recent Hermes Agent sessions
-from its SQLite store, `$HERMES_HOME/state.db` (`%LOCALAPPDATA%\hermes` on Windows, `~/.hermes` elsewhere, plus one
-store per named profile), opened read-only and only while the switch is on. A session reads as working while it has an
-admission still queued or started, and as idle otherwise; Hermes keeps no approval state in that store, so there is no
-Allow / Deny card. Only the session's folder, model, token counters, times and whether it is running are kept —
-messages, system prompts, tool payloads and titles (unless **Show Hermes session titles on the phone** is also on) are
-never selected or sent. Scheduled, delegated and machine-written chats (cron, kanban, subagent, webhook, push, tool and
-one-shot sources), archived sessions and subagent children are left out.
+from its SQLite store, `$HERMES_HOME/state.db` (`%LOCALAPPDATA%\hermes` on Windows when it exists, `~/.hermes`
+otherwise, plus one store per named profile), opened read-only and only while the switch is on. A session reads as
+working while it has an admission still queued or started, and as idle otherwise; Hermes keeps no approval state in
+that store, so there is no Allow / Deny card. Only the session's id, folder, model, token counters, times and
+whether it is running are kept — messages, system prompts, tool payloads and titles (unless **Show Hermes session
+titles on the phone** is also on) are never selected or sent. Scheduled, delegated and machine-written chats (cron,
+kanban, subagent, webhook, push, tool and one-shot sources), archived sessions and subagent children are left out.
 
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in
