@@ -211,6 +211,14 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   search index are never selected; titles are selected only while **Show Hermes session titles on the phone** is also on.
   Scheduled, delegated and machine-written chats, archived sessions and subagent children are skipped. Turning the
   setting off stops the read. The phone drops those rows when it applies the next work update.
+- **Hermes office** (off by default; **Settings › General › Hermes office**): while enabled, the agent reads Hermes
+  Agent's per-profile state (profile name, status, token and cost totals, last activity, latest model) from each
+  profile's SQLite store, the gateway's own `$HERMES_HOME/gateway_state.json` (its state and pid, to tell online from
+  offline) and the kanban boards under `$HERMES_HOME/kanban/boards` (board name, task counts, and each task's id, status,
+  assignee and priority; task titles only while **Show kanban task titles on the phone** is also on). These are the same
+  aggregate-only reads Hermes Desktop's office-3d plugin makes — counts, sums and maxima, never message text. Everything
+  is read read-only; task bodies, comments, attachments and events are never selected. Turning the setting off stops the
+  read. The phone drops those rows when it applies the next work update.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

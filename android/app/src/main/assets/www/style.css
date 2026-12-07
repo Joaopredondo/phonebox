@@ -2889,3 +2889,78 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .cb-row:focus-visible { outline: 2px solid var(--accent, #4c8dff); outline-offset: 1px; }
 .cb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .cb-row small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+
+/* ---------- Hermes office ---------- */
+.w-hermes-office { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.hm-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.hm-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.hm-agents { flex: 1 1 auto; min-height: 0; }
+.hm-kanban { flex: 0 0 auto; max-height: 55%; overflow: hidden; }
+.hm-body.hm-list .hm-kanban { max-height: none; }
+.hm-head { display: flex; align-items: baseline; gap: 8px; }
+.hm-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); box-shadow: 0 0 6px currentColor; }
+.hm-dot.busy { background: #4ade80; color: #4ade80; }
+.hm-dot.idle { background: #fbbf24; color: #fbbf24; }
+.hm-dot.offline { background: #6b7280; color: #6b7280; }
+
+/* list view */
+.hm-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.hm-row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 6px 8px; align-items: center; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.03); border: 1px solid transparent; min-width: 0; }
+.hm-row.busy { border-color: rgba(74,222,128,.25); }
+.hm-row-name { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-row-status { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hm-row-meta { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2 / -1; }
+.hm-row .hm-age { font-size: 10px; color: var(--dim); white-space: nowrap; }
+
+/* cards view */
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; overflow-y: auto; min-height: 0; }
+.hm-agent.hm-cards { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); min-width: 0; }
+.hm-agent.hm-cards .hm-name { font-weight: 700; font-size: 13px; }
+.hm-agent.hm-cards .hm-status { font-size: 11px; color: var(--muted); }
+.hm-agent.hm-cards .hm-meta { font-size: 10.5px; color: var(--muted); }
+.hm-agent.hm-cards .hm-extra { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-agent.hm-cards .hm-age { font-size: 10px; color: var(--dim); }
+.hm-agent.hm-cards.busy { border-color: rgba(74,222,128,.3); }
+.hm-agent.hm-cards .hm-dot { align-self: flex-start; }
+
+/* office view */
+.hm-agent.hm-office { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); min-width: 0; }
+.hm-agent.hm-office .hm-name { font-size: 10.5px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hm-agent.hm-office .hm-status { font-size: 9.5px; color: var(--muted); }
+.hm-agent.hm-office .hm-meta { font-size: 9px; color: var(--dim); }
+.hm-agent.hm-office .hm-extra, .hm-agent.hm-office .hm-age { font-size: 9px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hm-agent.hm-office.busy .hm-dot { box-shadow: 0 0 8px #4ade80; }
+.hm-floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; padding: 10px; border-radius: 12px; background:
+  radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0 / 14px 14px,
+  linear-gradient(180deg, rgba(167,139,250,.06), transparent 60%); border: 1px solid rgba(255,255,255,.06); overflow-y: auto; min-height: 0; }
+.hm-floor .hm-dot { margin-bottom: 2px; }
+
+/* kanban */
+.hm-board { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px; }
+.hm-board-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.hm-board-name { font-weight: 700; font-size: 12.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-board-progress { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hm-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; display: flex; }
+.hm-bar i { display: block; height: 100%; transition: width .4s ease; }
+.hm-bar i.done { background: #4ade80; }
+.hm-bar i.todo { background: #60a5fa; }
+.hm-bar i.blocked { background: #f87171; }
+.hm-bar i.other { background: #a78bfa; }
+.hm-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.hm-chip { font-size: 10.5px; color: var(--muted); display: inline-flex; align-items: baseline; gap: 3px; }
+.hm-chip b { color: var(--text); font-weight: 700; }
+.hm-chip.blocked b { color: #f87171; }
+.hm-chip.todo b { color: #60a5fa; }
+.hm-chip.done b { color: #4ade80; }
+.hm-tasks { display: flex; flex-direction: column; gap: 3px; max-height: 160px; overflow-y: auto; min-height: 0; }
+.hm-task { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,.025); font-size: 11.5px; min-width: 0; }
+.hm-task-mark { text-align: center; font-size: 11px; }
+.hm-task.blocked .hm-task-mark { color: #f87171; }
+.hm-task.todo .hm-task-mark { color: #60a5fa; }
+.hm-task.done .hm-task-mark { color: #4ade80; }
+.hm-task-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-task-who { font-size: 10px; color: var(--dim); white-space: nowrap; }
+.hm-empty { font-size: 11px; color: var(--muted); padding: 2px 0; }
+.hm-more { font-size: 10.5px; color: var(--dim); text-align: center; padding: 2px 0; }
+.hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }

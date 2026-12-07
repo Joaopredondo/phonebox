@@ -708,6 +708,15 @@ public sealed class HermesConfig
     /// stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
+    /// <summary>Read the Hermes office for the office widget: one row per profile (state, tokens, cost) and the
+    /// kanban boards under the Hermes home. Read read-only, and nothing is read while it is off (off by default,
+    /// like the sessions).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Office { get; set; }
+    /// <summary>Show kanban task titles on the phone. A task title is a sentence someone wrote about their work, so
+    /// it stays off the phone until this is on; the board's counts travel either way. Off by default.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareTaskTitles { get; set; }
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
