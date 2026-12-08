@@ -3750,11 +3750,11 @@ setInterval(renderSlackScopes, 10000);
 const MAIL_MAX = 4;
 // the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
 const mailId = (a) => JSON.stringify([String(a.host ?? '').trim().toLowerCase(), Number(a.port) || (a.startTls ? 143 : 993), !!a.startTls, String(a.username ?? '').trim()]);
-// the connections that have a saved password, from the settings as the agent last sent them (not the form's rows, which
-// Apply JSON or an import makes anew)
-const mailSavedIds = () => {
-  try { return new Set((JSON.parse(saved || '{}').mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); } catch (_) { return new Set(); }
-};
+// the connections that have a saved password, as the agent last sent them: taken in load() before the first render, apart
+// from the dirty-check baseline, and kept across Apply JSON and Revert (which make the form's rows anew)
+let mailSaved = new Set();
+const mailSavedIds = () => mailSaved;
+const takeMailSaved = (c) => { mailSaved = new Set((c?.mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); };
 const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
 function renderMail() {
   const rows = cfg.mail.accounts ??= [];
@@ -6053,6 +6053,7 @@ async function load({ keepView = false } = {}) {
   const res = await fetch('/api/settings');
   cfgVersion = res.headers.get('X-Config-Version');
   cfg = await res.json();
+  takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them

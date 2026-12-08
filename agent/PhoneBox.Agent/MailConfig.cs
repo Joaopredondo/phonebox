@@ -26,7 +26,7 @@ public sealed class MailAccount
 }
 
 /// <summary>Mail accounts (Settings › General › Mail). Off by default.</summary>
-public sealed class MailConfig
+public sealed partial class MailConfig
 {
     public const int MaxAccounts = 4;
     public const int MaxFolders = 5;
@@ -94,7 +94,7 @@ public sealed class MailConfig
         return new MailAccount
         {
             // "," and "|" separate names in a widget's and a rule's list: a name cannot hold them
-            Name = Clean(a.Name is null ? null : string.Join(' ', a.Name.Split([',', '|', ' '], StringSplitOptions.RemoveEmptyEntries)), MaxName),
+            Name = Clean(a.Name is null ? null : Separators().Replace(a.Name, " "), MaxName),
             Host = host,
             Port = a.Port is > 0 and <= 65535 ? a.Port : a.StartTls ? 143 : DefaultPort,
             StartTls = a.StartTls,
@@ -156,4 +156,8 @@ public sealed class MailConfig
         return stored.Accounts.FirstOrDefault(s => Same(s) && string.Equals(s.Name, a.Name?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? stored.Accounts.FirstOrDefault(Same);
     }
+
+    /// <summary>A "," or "|" with the spaces around it: one space in its place, other spaces kept as typed.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*[,|]\s*")]
+    private static partial System.Text.RegularExpressions.Regex Separators();
 }

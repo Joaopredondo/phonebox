@@ -75,7 +75,7 @@ test('Settings: a saved password is shown as kept only while the connection is t
   await page.goto('/settings/');
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
   // as the agent sent them: "saved" is the settings page's copy of what it last read
-  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; saved = JSON.stringify(cfg); renderMail(); });
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; takeMailSaved(cfg); renderMail(); });
   const row = page.locator('#mailAccounts .mail-account');
   const password = row.locator('input[type=password]');
   const retype = row.locator('.mail-retype'); // the Mail card may be off screen: its own hidden flag is what counts
@@ -108,7 +108,7 @@ test('Settings: an emptied port falls back to the one STARTTLS or TLS uses', asy
 test('Settings: after Apply JSON a changed connection still asks for the password again', async ({ page }) => {
   await page.goto('/settings/');
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
-  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; saved = JSON.stringify(cfg); renderMail(); });
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; takeMailSaved(cfg); renderMail(); });
   // the user name changed in the JSON, then applied: the form's rows are new objects
   await page.evaluate(() => {
     const c = JSON.parse(JSON.stringify(cfg));
@@ -127,4 +127,17 @@ test('Settings: an account name drops "," and "|", which separate names in a wid
   await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: '', host: 'imap.example.test', port: 993, username: 'me@example.test' }] }; renderMail(); });
   await page.locator('#mailAccounts input[aria-label="Name"]').evaluate((e) => { e.value = 'Work|Home, 2'; e.dispatchEvent(new Event('input')); });
   expect(await page.evaluate(() => cfg.mail.accounts[0].name)).toBe('WorkHome 2');
+});
+
+test('Settings: on a fresh load an unchanged account shows its saved password, not a request to type it', async ({ page }) => {
+  // the settings as the agent sends them, read by load() itself: the Mail rows are drawn before the page's baseline is taken
+  const sent = config({}, { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] });
+  await page.goto('/panel/');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(c)); }, sent);
+  await page.goto('/settings/');
+  const row = page.locator('#mailAccounts .mail-account');
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('input[type=password]')).toHaveAttribute('placeholder', '••••••••');
+  expect(await row.locator('.mail-retype').evaluate((e) => e.hidden)).toBe(true);
+  expect(await row.locator('button', { hasText: 'Remove the saved password' }).evaluate((e) => e.hidden)).toBe(false);
 });
