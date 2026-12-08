@@ -1080,6 +1080,18 @@
         card('c', 'Book the dentist', t0.getTime() + 5 * day, 'Home', 'To do', [{ name: '', color: 'green' }]),
         card('d', 'Plan the garden', null, 'Home', 'Ideas'),
       ] } });
+    // Mail: made-up unread counts for the accounts in the config (never a server or a user name)
+    if (path === '/api/mail/test' && method === 'POST') return json({ ok: true, errorKind: null, folders: [{ name: 'INBOX', unread: 3 }] });
+    if (path === '/api/mail') {
+      const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
+      const made = [[3, 1], [0], [12]];
+      return json({ enabled: c.enabled === true, accounts: (c.accounts || []).slice(0, 4).map((a, i) => {
+        const name = String(a.name || '').trim() || 'Mail';
+        if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
+        const names = String(a.folders || '').split(',').map((f) => f.trim()).filter(Boolean);
+        const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 }));
+        return { name, state: 'ok', errorKind: null, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+      }) });
     }
     if (path === '/api/websites') {
       const c = (await config()).websites || { enabled: true, sites: [{ name: 'Home Assistant' }, { name: 'Jellyfin' }, { name: 'Blog' }] };
