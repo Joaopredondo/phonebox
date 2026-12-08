@@ -3952,6 +3952,7 @@ setInterval(renderWebsitesState, 3000);
 let jellyfinSavedUrl = '';
 let jellyfinUsers = [], jellyfinFor = ''; // the last list, and the address and key it was loaded with (compared in memory only)
 let jellyfinSeq = 0;                      // the newest request: an older answer is dropped
+let jellyfinChosen = 0;                   // counts the choices made in the list, so an answer never reverses a later one
 const jellyfinConnection = () => JSON.stringify([cfg.jellyfin.url, cfg.jellyfin.apiKey]);
 const jellyfinAddress = (u) => { try { const x = new URL(String(u).trim()); return JSON.stringify([x.origin, x.pathname.replace(/\/+$/, '')]); } catch (_) { return String(u ?? '').trim(); } };
 const jellyfinError = (kind) => t(['config', 'noKey'].includes(kind) ? 's.jellyfin.err.' + kind : 'w.jellyfin.err.'
@@ -3980,9 +3981,9 @@ $('jellyfinKey').oninput = () => {
   jellyfinSeq++; renderJellyfin(); changed();
 };
 $('jellyfinKeyRemove').onclick = () => { markRemoving(cfg.jellyfin); cfg.jellyfin.apiKey = ''; renderJellyfin(); changed(); };
-$('jellyfinUser').onchange = () => { const o = $('jellyfinUser').selectedOptions[0]; jellyfinPick(o?.value ? { id: o.value, name: o.textContent } : null); changed(); };
+$('jellyfinUser').onchange = () => { jellyfinChosen++; const o = $('jellyfinUser').selectedOptions[0]; jellyfinPick(o?.value ? { id: o.value, name: o.textContent } : null); changed(); };
 $('jellyfinConnect').onclick = async () => {
-  const conn = jellyfinConnection(), seq = ++jellyfinSeq;
+  const conn = jellyfinConnection(), seq = ++jellyfinSeq, chosen = jellyfinChosen;
   $('jellyfinState').textContent = t('panel.connecting');
   let r;
   try {
@@ -3995,7 +3996,7 @@ $('jellyfinConnect').onclick = async () => {
     jellyfinFor = conn;
     // a user this server doesn't have can't be read; with one user there is nothing to choose
     const before = cfg.jellyfin.userId || null;
-    jellyfinPick(r.users.find((u) => u.id === before) || (r.users.length === 1 ? r.users[0] : null));
+    jellyfinPick(r.users.find((u) => u.id === before) || (r.users.length === 1 && chosen === jellyfinChosen ? r.users[0] : null));
     renderJellyfin();
     changed();
   }

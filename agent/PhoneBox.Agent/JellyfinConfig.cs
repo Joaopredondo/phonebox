@@ -43,12 +43,17 @@ public sealed class JellyfinConfig
 
     internal static string? CleanId(string? id) => Guid.TryParse(id, out var g) ? g.ToString("N") : null;
 
-    /// <summary>What is wrong with a typed address or key, for the save to refuse; null when both are usable or empty.</summary>
-    internal static string? Invalid(JellyfinConfig? c)
+    /// <summary>
+    /// What is wrong with a typed address or key, for the save to refuse; null when both are usable or empty. One that is
+    /// stored already (a hand edit) is refused only when Jellyfin is turned on, so it does not block saving other settings.
+    /// </summary>
+    internal static string? Invalid(JellyfinConfig? c, JellyfinConfig stored)
     {
-        if (!string.IsNullOrWhiteSpace(c?.Url) && ParseServer(c.Url) is null)
+        if (c is null) return null;
+        var turnedOn = c.Enabled && !stored.Enabled;
+        if (Trimmed(c.Url) is { } url && (turnedOn || url != Trimmed(stored.Url)) && ParseServer(url) is null)
             return "The Jellyfin address must start with https://, or with http:// for a server on your local network";
-        if (!string.IsNullOrWhiteSpace(c?.ApiKey) && !UsableKey(c.ApiKey.Trim()))
+        if (Trimmed(c.ApiKey) is { } key && (turnedOn || key != Trimmed(stored.ApiKey)) && !UsableKey(key))
             return "The Jellyfin API key can only have letters and digits";
         return null;
     }

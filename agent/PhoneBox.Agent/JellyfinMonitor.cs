@@ -71,7 +71,7 @@ public sealed class JellyfinMonitor : IDisposable
         // the deadline of each read covers the body too, which HttpClient.Timeout does not
         _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
-        _now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _now = now ?? (() => Environment.TickCount64); // not the time of day: setting the clock back must not keep an old answer
         _limit = limit ?? TimeSpan.FromSeconds(8);
     }
 
@@ -287,12 +287,14 @@ public sealed class JellyfinMonitor : IDisposable
         try
         {
             lock (_posterLock) if (_posters.TryGetValue(key, out var kept)) return kept; // another phone fetched it meanwhile
+            if (!Same()) return null; // turned off or changed while it waited: nothing more is asked with the old settings
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(_limit);
             var (data, type) = await Send(job.Settings, $"Items/{item.Poster}/Images/Primary?maxHeight=360&quality=85&tag={item.Tag}", MaxPoster, limit.Token);
             if (type is not ("image/jpeg" or "image/png" or "image/webp")) return null;
             lock (_posterLock)
             {
+                if (!Same()) return null; // nor is a picture kept or shown that arrives after the cache was cleared
                 if (_posters.Count >= MaxCachedPosters) _posters.Clear();
                 _posters[key] = (data, type);
             }
@@ -300,6 +302,8 @@ public sealed class JellyfinMonitor : IDisposable
         }
         catch (Exception) when (!ct.IsCancellationRequested) { return null; } // the widget keeps the title's initials
         finally { _posterGate.Release(); }
+
+        bool Same() => Current(out _) is { } now && now.Settings == job.Settings;
     }
 
     // ---------------------------------------------------------------- settings page

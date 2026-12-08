@@ -299,9 +299,33 @@ public sealed class JellyfinTests
         var hold = new TaskCompletionSource<HttpResponseMessage?>();
         f.Override = (_, _) => hold.Task;
         var slow = new[] { 2, 3, 4 }.Select(n => f.Monitor.Poster(Id(n), default)).ToArray(); // as many as are fetched at a time
-        Assert.NotNull(await f.Monitor.Poster(Id(1), default).WaitAsync(TimeSpan.FromSeconds(5)));
+        try { Assert.NotNull(await f.Monitor.Poster(Id(1), default).WaitAsync(TimeSpan.FromSeconds(5))); }
+        finally
+        {
+            hold.SetResult(null);
+            await Task.WhenAll(slow);
+        }
+    }
+
+    [Fact]
+    public async Task APosterUnderWayWhenJellyfinIsTurnedOffIsNeitherFetchedNorKept()
+    {
+        using var f = new Fixture();
+        f.Latest = Items(Movie(1, "A"), Movie(2, "B"), Movie(3, "C"), Movie(4, "D"));
+        await f.Monitor.Snapshot(default);
+        var hold = new TaskCompletionSource<HttpResponseMessage?>();
+        f.Override = (_, _) => hold.Task;
+        var posters = new[] { 1, 2, 3, 4 }.Select(n => f.Monitor.Poster(Id(n), default)).ToArray(); // three are fetched, the fourth waits
+        f.Write(userId: User, enabled: false);
+        Assert.Equal("off", (await f.Monitor.Snapshot(default)).State);
         hold.SetResult(null);
-        await Task.WhenAll(slow);
+        Assert.All(await Task.WhenAll(posters), p => Assert.Null(p));
+        Assert.Equal(3, f.Count("/Images/Primary"));
+        f.Override = null;
+        f.Write(userId: User);
+        await f.Monitor.Snapshot(default);
+        Assert.NotNull(await f.Monitor.Poster(Id(1), default)); // fetched again, not from memory
+        Assert.Equal(4, f.Count("/Images/Primary"));
     }
 
     [Theory]
@@ -346,17 +370,30 @@ public sealed class JellyfinTests
     public void OnlyHttpsOrALocalHttpAddressIsUsedAndASaveSaysSo(string url, bool ok)
     {
         Assert.Equal(ok, JellyfinConfig.ParseServer(url) is not null);
-        Assert.Equal(ok, JellyfinConfig.Invalid(new() { Url = url }) is null);
+        Assert.Equal(ok, JellyfinConfig.Invalid(new() { Url = url }, new()) is null);
         Assert.Equal(url, JellyfinConfig.Normalized(new() { Url = url }).Url); // never dropped
     }
 
     [Fact]
     public void AKeyThatCannotBeSentIsRefusedOnSave()
     {
-        Assert.NotNull(JellyfinConfig.Invalid(new() { ApiKey = "abc\" x=\"1" }));
-        Assert.Null(JellyfinConfig.Invalid(new() { ApiKey = " " + Key + " " }));
-        Assert.Null(JellyfinConfig.Invalid(new()));
-        Assert.Null(JellyfinConfig.Invalid(null));
+        Assert.NotNull(JellyfinConfig.Invalid(new() { ApiKey = "abc\" x=\"1" }, new()));
+        Assert.Null(JellyfinConfig.Invalid(new() { ApiKey = " " + Key + " " }, new()));
+        Assert.Null(JellyfinConfig.Invalid(new(), new()));
+        Assert.Null(JellyfinConfig.Invalid(null, new()));
+    }
+
+    [Fact]
+    public void AStoredMistakeDoesNotBlockOtherSettingsUntilJellyfinIsTurnedOn()
+    {
+        foreach (var bad in new Func<bool, JellyfinConfig>[] { on => new() { Enabled = on, Url = "nowhere" }, on => new() { Enabled = on, Url = Url, ApiKey = "a-b" } })
+        {
+            Assert.Null(JellyfinConfig.Invalid(bad(false), bad(false)));
+            Assert.Null(JellyfinConfig.Invalid(bad(true), bad(true)));
+            Assert.Null(JellyfinConfig.Invalid(bad(false), bad(true)));
+            Assert.NotNull(JellyfinConfig.Invalid(bad(true), bad(false)));
+        }
+        Assert.NotNull(JellyfinConfig.Invalid(new() { Url = "elsewhere" }, new() { Url = "nowhere" }));
     }
 
     [Fact]

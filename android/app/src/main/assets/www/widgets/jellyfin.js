@@ -28,10 +28,16 @@ function posterUrl(item) {
   }
   const entry = { url: null, failedAt: 0, ready: null };
   // fetch, not <img src>: only the panel's own requests carry its header, so a Custom HTML widget can't read the posters
-  entry.ready = fetch(`${API}/jellyfin/poster?id=${encodeURIComponent(item.poster)}`, { cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(TIMEOUT_MS) } })
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+  const ctl = new AbortController();
+  const picture = fetch(`${API}/jellyfin/poster?id=${encodeURIComponent(item.poster)}`, { cache: 'no-store', signal: ctl.signal, headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(TIMEOUT_MS) } })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
+  // as in api(): the deadline rejects by itself, since aborting doesn't always settle a body that stalled half-way
+  let late;
+  const deadline = new Promise((_, fail) => { late = setTimeout(() => { ctl.abort(); fail(new Error('timeout')); }, TIMEOUT_MS); });
+  entry.ready = Promise.race([picture, deadline])
     .then((blob) => { entry.url = URL.createObjectURL(blob); return entry.url; })
-    .catch(() => { entry.failedAt = Date.now(); return null; });
+    .catch(() => { entry.failedAt = Date.now(); return null; })
+    .finally(() => clearTimeout(late));
   posters.set(key, entry);
   if (posters.size > MAX_POSTERS) {
     const [oldest, dropped] = posters.entries().next().value;
@@ -144,12 +150,18 @@ W.jellyfin = {
     const visible = () => box.isConnected && !document.hidden && !document.body.classList.contains('night')
       && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     let busy = false; // an answer can take longer than the interval: one read at a time, so an older one never lands last
+    let undrawn = false; // an answer that came after the widget left the screen is drawn, with its posters, when it is back
+    const draw = () => {
+      undrawn = !visible();
+      if (undrawn) return;
+      render();
+      for (const p of body.querySelectorAll('.jf-poster')) p.loadPoster?.();
+    };
     const tick = every(10_000, async () => {
       busy = true;
       try { await load(); } finally { busy = false; }
-      render();
-      for (const p of body.querySelectorAll('.jf-poster')) p.loadPoster?.();
+      draw();
     });
-    return { update: () => { if (!busy && visible()) tick(); } };
+    return { update: () => { if (busy || !visible()) return; if (undrawn) draw(); tick(); } };
   },
 };

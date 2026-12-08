@@ -1505,6 +1505,7 @@
     if (path === '/api/catalog') return json(await loadCatalog());
     if (path === '/api/settings') {
       if (method === 'PUT') {
+        const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -1513,12 +1514,13 @@
         (c.pages || []).forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
         (c.shortcuts || []).forEach((s, i) => { s.id ||= `shortcut-${i + 1}`; });
         if (c.jellyfin) { // the key is write-only: left out it is kept, for the same address only, and "" removes it
-          const old = (await config()).jellyfin || {};
-          c.jellyfin.apiKey ??= jfSame(c.jellyfin.url, old.url) ? old.apiKey : undefined;
-          if (c.jellyfin.url?.trim() && !jfServer(c.jellyfin.url)) return json({ error: 'The Jellyfin address must start with https://, or with http:// for a server on your local network' }, 400);
-          if (c.jellyfin.apiKey?.trim() && !jfKey(c.jellyfin.apiKey)) return json({ error: 'The Jellyfin API key can only have letters and digits' }, 400);
-          if (!c.jellyfin.apiKey) delete c.jellyfin.apiKey;
-          delete c.jellyfin.apiKeySet;
+          const j = c.jellyfin, turnedOn = j.enabled && !old.enabled; // a stored mistake is refused only when it is turned on
+          j.apiKey = (j.apiKey ?? (jfSame(j.url, old.url) ? old.apiKey : null))?.trim();
+          j.url = j.url?.trim() || null;
+          if (j.url && (turnedOn || j.url !== old.url) && !jfServer(j.url)) return json({ error: 'The Jellyfin address must start with https://, or with http:// for a server on your local network' }, 400);
+          if (j.apiKey && (turnedOn || j.apiKey !== old.apiKey) && !jfKey(j.apiKey)) return json({ error: 'The Jellyfin API key can only have letters and digits' }, 400);
+          if (!j.apiKey) delete j.apiKey;
+          delete j.apiKeySet;
         }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);

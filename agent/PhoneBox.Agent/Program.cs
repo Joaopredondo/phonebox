@@ -508,7 +508,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
     if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
         return Results.BadRequest(new { error = siteError });
-    if (JellyfinConfig.Invalid(proposed?.Jellyfin) is { } jellyfinError)
+    if (JellyfinConfig.Invalid(proposed?.Jellyfin, cfg.Get().Jellyfin) is { } jellyfinError)
         return Results.BadRequest(new { error = jellyfinError });
     if (proposed?.Steam is { } steam)
     {

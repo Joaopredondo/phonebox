@@ -33,13 +33,15 @@ It only reads: it has no playback controls, and the agent sends the server nothi
 - A redirect is never followed, because it could take the key to another server. If the widget says the server redirects,
   enter the address it ends up at.
 
-The saved key belongs to the saved address. When you change the address, enter the key again.
+The saved key belongs to the saved address. When you change the address, enter the key again. A key you remove or replace
+stays in `config.json.bak` next to the settings until the next save, so to retire one, delete it in Jellyfin.
 
 ## When the server is asked
 
 Only while the widget is on the screen of a phone, a tablet or a browser: not for another page, a Smart Stack card that isn't
 showing or the night screen. What is playing is read at most every 8 seconds and the two lists at most once a minute,
-however many phones look; after a failed read everything is asked for again with the next one. A section that no widget on an
+however many phones look; after a failed read, or when you change the Jellyfin settings or the sections shown, everything is
+asked for again with the next one. A section that no widget on an
 enabled page shows is not asked for.
 Posters are kept in memory, so one is fetched again only after it was dropped from there.
 
@@ -49,7 +51,7 @@ The address, the key and the chosen user are stored in `config.json` on this com
 page never gets it back. The address, the key and the user's id are never sent to the phone, and
 none of these is written to the log. The chosen user's name reaches the phone only as anyone else's does: while they play something.
 
-The phone asks the agent for `/api/jellyfin` and gets the titles, the episode numbers, the progress and, for what is playing,
-the user's name and the device's name: whoever sees the panel sees what others on the server watch. Turn **Show what is
+The phone asks the agent for `/api/jellyfin` and gets the ids, titles, episode numbers, years and progress and, for what is
+playing, the user's name, the device's name, the position, the length and whether it is paused: whoever sees the panel sees what others on the server watch. Turn **Show what is
 playing now** off if you don't want that. For a poster the phone sends an id from that answer, never an address, and the
 agent fetches the picture. See [PRIVACY.md](../PRIVACY.md).
