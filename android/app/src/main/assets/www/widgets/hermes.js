@@ -10,7 +10,20 @@ import { lines } from './helpers.js';
 
 const STATUS_COLOR = { busy: '#4ade80', idle: '#fbbf24', offline: '#6b7280' };
 const STATUS_KEY = { busy: 'w.hermes.working', idle: 'w.hermes.idle', offline: 'w.hermes.offlineAgent' };
-const GLYPH = { blocked: '!', todo: '○', doing: '◌', in_progress: '◌', ready: '◇', review: '◇', done: '✓' };
+const GLYPH = { blocked: '!', triage: '○', todo: '○', scheduled: '○', ready: '◇', review: '◇', doing: '◌', running: '◌', in_progress: '◌', done: '✓', completed: '✓', archived: '✓' };
+// The board's own statuses fold into the four groups the widget shows, in that order. A board with custom states
+// still lands somewhere: anything unrecognised counts as backlog work, never as done.
+const BUCKETS = [
+  { key: 'backlog', cls: 'backlog', label: 'w.hermes.backlog', statuses: ['triage', 'todo', 'scheduled', 'ready', 'review', 'open', 'new', 'backlog'] },
+  { key: 'blocked', cls: 'blocked', label: 'w.hermes.blocked', statuses: ['blocked'] },
+  { key: 'running', cls: 'running', label: 'w.hermes.running', statuses: ['running', 'doing', 'in_progress', 'active'] },
+  { key: 'done', cls: 'done', label: 'w.hermes.done', statuses: ['done', 'completed', 'archived'] },
+];
+const bucketOf = (status) => {
+  const s = String(status || 'todo').trim().toLowerCase();
+  for (const b of BUCKETS) if (b.statuses.includes(s)) return b.key;
+  return 'backlog';
+};
 const compact = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 const cost = (c) => c == null || c === 0 ? '—' : '$' + c.toFixed(2);
 const count = (n) => (n ?? 0).toLocaleString(LOCALE);
@@ -83,47 +96,43 @@ W['hermes-office'] = {
     const statusChip = (label, n, cls) => h('span', 'hm-chip ' + cls, h('b', null, count(n)), ' ' + label);
 
     const boardCard = (b, view, titles) => {
-      const total = Object.values(b.counts || {}).reduce((a, c) => a + (c || 0), 0);
-      const done = b.counts?.done || b.counts?.completed || 0;
-      const todo = b.counts?.todo || b.counts?.open || 0;
-      const blocked = b.counts?.blocked || 0;
+      const byBucket = { backlog: 0, blocked: 0, running: 0, done: 0 };
+      for (const [status, n] of Object.entries(b.counts || {})) byBucket[bucketOf(status)] += n || 0;
+      const total = BUCKETS.reduce((n, g) => n + byBucket[g.key], 0);
+      const done = byBucket.done;
       const head = h('div', 'hm-board-head',
         h('span', 'hm-board-name', (b.icon ? b.icon + ' ' : '') + (b.name || b.slug)),
         h('span', 'hm-board-progress', (total ? t('w.hermes.tasksDone', { done, total }) : '')));
       const bar = h('div', 'hm-bar');
-      const segs = [
-        { n: done, cls: 'done' }, { n: todo, cls: 'todo' }, { n: blocked, cls: 'blocked' },
-      ];
-      // any other statuses
-      for (const [k, v] of Object.entries(b.counts || {})) {
-        if (['done', 'completed', 'todo', 'open', 'blocked'].includes(k)) continue;
-        segs.push({ n: v, cls: 'other' });
-      }
-      for (const s of segs) {
-        if (!s.n) continue;
-        const seg = h('i', s.cls);
-        seg.style.width = (s.n / Math.max(1, total) * 100).toFixed(1) + '%';
+      for (const g of BUCKETS) {
+        if (!byBucket[g.key]) continue;
+        const seg = h('i', g.cls);
+        seg.style.width = (byBucket[g.key] / Math.max(1, total) * 100).toFixed(1) + '%';
         bar.append(seg);
       }
-      const chips = h('div', 'hm-chips',
-        statusChip(t('w.hermes.todo'), todo, 'todo'),
-        statusChip(t('w.hermes.blocked'), blocked, 'blocked'),
-        statusChip(t('w.hermes.done'), done, 'done'));
+      const chips = h('div', 'hm-chips');
+      for (const g of BUCKETS) chips.append(statusChip(t(g.label), byBucket[g.key], g.cls));
       const parts = [head, bar, chips];
       if (titles) {
-        if (b.tasks && b.tasks.length) {
-          const taskList = h('div', 'hm-tasks');
-          for (const tk of b.tasks) {
-            const title = tk.title || ('#' + tk.id);
-            taskList.append(h('div', 'hm-task ' + (tk.status || 'todo'),
-              h('span', 'hm-task-mark', GLYPH[tk.status] || '○'),
-              h('span', 'hm-task-title', title),
+        const groups = h('div', 'hm-groups');
+        for (const g of BUCKETS) {
+          const tasks = (b.tasks || []).filter((tk) => bucketOf(tk.status) === g.key);
+          if (!byBucket[g.key] && !tasks.length) continue;
+          const group = h('div', 'hm-group hm-' + g.cls);
+          group.append(h('div', 'hm-group-head',
+            h('span', 'hm-group-name', t(g.label)),
+            h('span', 'hm-group-count', count(byBucket[g.key] || tasks.length))));
+          for (const tk of tasks) {
+            group.append(h('div', 'hm-task ' + (tk.status || 'todo'),
+              h('span', 'hm-task-mark', GLYPH[String(tk.status || '').toLowerCase()] || '○'),
+              h('span', 'hm-task-title', tk.title || ('#' + tk.id)),
               tk.assignee ? h('span', 'hm-task-who', tk.assignee) : null));
           }
-          parts.push(taskList);
-        } else {
-          parts.push(h('div', 'hm-empty', t('w.hermes.noTasks')));
+          const hidden = (byBucket[g.key] || 0) - tasks.length;
+          if (hidden > 0) group.append(h('div', 'hm-more', t('w.hermes.more', { n: hidden })));
+          groups.append(group);
         }
+        parts.push(groups.children.length ? groups : h('div', 'hm-empty', t('w.hermes.noTasks')));
       } else if (o.tasks === 'titles') {
         parts.push(h('div', 'hm-empty', t('w.hermes.titlesOff')));
       }
@@ -150,6 +159,7 @@ W['hermes-office'] = {
       const hasAgents = agentsAll.length > 0;
       const hasBoards = boardsAll.length > 0;
       const view = viewOf(w, hg, hasAgents);
+      body.className = 'hm-body hm-' + view;
 
       if (!hasAgents && !hasBoards) { body.append(h('div', 'empty', t('w.hermes.none'))); return; }
 
@@ -208,7 +218,6 @@ W['hermes-office'] = {
       // simple: reduce opacity? We'll leave grid overflow to CSS scroll.
       list = body;
     };
-
     const load = () => Promise.resolve();
     const tick = (async () => { render(); });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { lastKey = ''; render(); }) : null;

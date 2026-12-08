@@ -2896,8 +2896,8 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .hm-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
 .hm-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .hm-agents { flex: 1 1 auto; min-height: 0; }
-.hm-kanban { flex: 0 0 auto; max-height: 55%; overflow: hidden; }
-.hm-body.hm-list .hm-kanban { max-height: none; }
+.hm-kanban { flex: 0 0 auto; max-height: 55%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.hm-body.hm-list .hm-kanban { max-height: none; flex: 1 1 auto; min-height: 0; }
 .hm-head { display: flex; align-items: baseline; gap: 8px; }
 .hm-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); box-shadow: 0 0 6px currentColor; }
 .hm-dot.busy { background: #4ade80; color: #4ade80; }
@@ -2943,24 +2943,36 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .hm-board-progress { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .hm-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; display: flex; }
 .hm-bar i { display: block; height: 100%; transition: width .4s ease; }
-.hm-bar i.done { background: #4ade80; }
-.hm-bar i.todo { background: #60a5fa; }
+.hm-bar i.backlog { background: #60a5fa; }
 .hm-bar i.blocked { background: #f87171; }
-.hm-bar i.other { background: #a78bfa; }
+.hm-bar i.running { background: #a78bfa; }
+.hm-bar i.done { background: #4ade80; }
+.hm-bar i.other { background: #9ca3af; }
 .hm-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .hm-chip { font-size: 10.5px; color: var(--muted); display: inline-flex; align-items: baseline; gap: 3px; }
 .hm-chip b { color: var(--text); font-weight: 700; }
+.hm-chip.backlog b { color: #60a5fa; }
 .hm-chip.blocked b { color: #f87171; }
-.hm-chip.todo b { color: #60a5fa; }
+.hm-chip.running b { color: #a78bfa; }
 .hm-chip.done b { color: #4ade80; }
-.hm-tasks { display: flex; flex-direction: column; gap: 3px; max-height: 160px; overflow-y: auto; min-height: 0; }
-.hm-task { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,.025); font-size: 11.5px; min-width: 0; }
-.hm-task-mark { text-align: center; font-size: 11px; }
+.hm-groups { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.hm-group { display: flex; flex-direction: column; min-width: 0; }
+.hm-group-head { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; position: sticky; top: 0; background: rgba(16,16,20,.92); backdrop-filter: blur(4px); font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,.08); }
+.hm-group-name { font-weight: 700; }
+.hm-group-count { color: var(--dim); }
+.hm-group.hm-backlog .hm-group-name { color: #60a5fa; }
+.hm-group.hm-blocked .hm-group-name { color: #f87171; }
+.hm-group.hm-running .hm-group-name { color: #a78bfa; }
+.hm-group.hm-done .hm-group-name { color: #4ade80; }
+.hm-task { display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 8px; align-items: start; padding: 6px 2px; border-bottom: 1px solid rgba(255,255,255,.06); border-radius: 0; background: none; font-size: 11.5px; min-width: 0; }
+.hm-group .hm-task:last-of-type { border-bottom: none; }
+.hm-task-mark { text-align: center; font-size: 11px; line-height: 1.3; }
 .hm-task.blocked .hm-task-mark { color: #f87171; }
 .hm-task.todo .hm-task-mark { color: #60a5fa; }
+.hm-task.running .hm-task-mark, .hm-task.doing .hm-task-mark, .hm-task.in_progress .hm-task-mark { color: #a78bfa; }
 .hm-task.done .hm-task-mark { color: #4ade80; }
-.hm-task-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-task-who { font-size: 10px; color: var(--dim); white-space: nowrap; }
+.hm-task-title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; white-space: normal; }
+.hm-task-who { font-size: 10px; color: var(--dim); white-space: nowrap; align-self: start; }
 .hm-empty { font-size: 11px; color: var(--muted); padding: 2px 0; }
 .hm-more { font-size: 10.5px; color: var(--dim); text-align: center; padding: 2px 0; }
 .hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }

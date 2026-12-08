@@ -18,6 +18,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.todo": "todo",
       "w.hermes.blocked": "blocked",
       "w.hermes.done": "done",
+      "w.hermes.backlog": "backlog",
+      "w.hermes.running": "running",
       "w.hermes.tasksDone": "{done}/{total} done",
       "w.hermes.titlesOff": "Task titles are off in Settings › Hermes",
       "w.hermes.noTasks": "No tasks",
