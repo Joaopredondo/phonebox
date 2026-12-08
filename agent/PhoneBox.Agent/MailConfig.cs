@@ -100,7 +100,7 @@ public sealed partial class MailConfig
             StartTls = a.StartTls,
             Username = user,
             // "" is kept as is: a password removed on the page, until KeepPasswords has seen it
-            Password = a.Password is null ? null : a.Password.Any(char.IsControl) ? null : a.Password.Length > 256 ? a.Password[..256] : a.Password,
+            Password = a.Password is null ? null : !ValidPassword(a.Password) && a.Password.Length > 0 ? null : a.Password,
             Folders = Clean(a.Folders, 400),
         };
     }
@@ -133,7 +133,12 @@ public sealed partial class MailConfig
         if (proposed?.Mail?.Accounts is not { } accounts) return false;
         var kept = false;
         foreach (var a in accounts)
+        {
+            // a replacement that could not be stored (a control character, only an Apply JSON can bring one) does not
+            // replace a working password: it counts as none typed, so the saved one stays. "" still removes it
+            if (a?.Password is { Length: > 0 } typed && !ValidPassword(typed)) a.Password = null;
             if (a is { Password: null } && Stored(a, stored)?.Password is { } password) { a.Password = password; kept = true; }
+        }
         return kept;
     }
 
@@ -160,4 +165,7 @@ public sealed partial class MailConfig
     /// <summary>A "," or "|" with the spaces around it: one space in its place, other spaces kept as typed.</summary>
     [System.Text.RegularExpressions.GeneratedRegex(@"\s*[,|]\s*")]
     private static partial System.Text.RegularExpressions.Regex Separators();
+
+    /// <summary>A password the agent stores as typed: at most 256 characters, none of them a control character.</summary>
+    internal static bool ValidPassword(string p) => p.Length <= 256 && !p.Any(char.IsControl);
 }

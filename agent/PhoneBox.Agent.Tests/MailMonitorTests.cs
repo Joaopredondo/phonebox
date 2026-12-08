@@ -220,6 +220,21 @@ public sealed class MailMonitorTests : IDisposable
     // ---------------------------------------------------------------- the rule and the phone's path
 
     [Fact]
+    public void AReplacementThatCannotBeStoredKeepsTheSavedPassword()
+    {
+        var stored = MailConfig.Normalized(new MailConfig { Accounts = [new() { Name = "Work", Host = "imap.example.test", Username = User, Password = Password }] });
+        foreach (var bad in new[] { "replacement\t", new string('x', 257) })
+        {
+            var proposed = new AgentConfig { Mail = new MailConfig { Accounts = [new() { Name = "Work", Host = "imap.example.test", Username = User, Password = bad }] } };
+            Assert.True(MailConfig.KeepPasswords(proposed, stored));
+            Assert.Equal(Password, MailConfig.Normalized(proposed.Mail).Accounts[0].Password);
+        }
+        // "" still removes it
+        var removed = new AgentConfig { Mail = new MailConfig { Accounts = [new() { Name = "Work", Host = "imap.example.test", Username = User, Password = "" }] } };
+        Assert.False(MailConfig.KeepPasswords(removed, stored));
+    }
+
+    [Fact]
     public void InboxIsCountedOnceWhateverItsCase()
     {
         Assert.Equal(["INBOX", "Clients"], MailConfig.FoldersOf(new MailAccount { Folders = "INBOX, inbox, Clients, Inbox" }));
