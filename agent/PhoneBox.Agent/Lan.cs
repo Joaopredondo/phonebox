@@ -174,6 +174,9 @@ public static class Lan
         // the Task board widget: card titles, due dates, board, list and label names (read-only; never the key, the token or a
         // link), and opening a card on the PC by id, which the agent checks against the widget's own option and its own list
         || path == "/api/trello" || path == "/api/trello/open"
+        // the Jellyfin widget: titles, progress and who plays on what (read-only; never the address or the key), and a poster
+        // by an id from that answer, so the phone never talks to the server itself; /api/jellyfin/test stays local
+        || path == "/api/jellyfin" || path == "/api/jellyfin/poster"
         // the phone app's own update for a phone without a USB data connection (#1274): the APK of the latest release, as
         // checked against its SHA256SUMS, only for an Android app older than it. No parameters, so nothing else is served
         || path == "/api/app/apk"

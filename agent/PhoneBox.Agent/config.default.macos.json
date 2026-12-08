@@ -109,6 +109,9 @@
   // docs/TRELLO.md). "key" and "token" are write-only and never reach the phone; the cards are read only while a Task board
   // widget or an enabled rule uses them, every 5 minutes, with GET requests to api.trello.com only.
   "trello": { "enabled": false },
+  // Jellyfin widget (off by default; Settings › General › Jellyfin, see docs/JELLYFIN.md): "url" (https, or http to a private
+  // address), "apiKey" (write-only in Settings) and "userId", the user whose lists are shown. None of these go to the phone.
+  "jellyfin": { "enabled": false, "url": null, "apiKey": null, "userId": null, "userName": null },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
