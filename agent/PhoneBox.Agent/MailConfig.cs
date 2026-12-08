@@ -93,7 +93,8 @@ public sealed class MailConfig
         if (host is null || user is null) return null;
         return new MailAccount
         {
-            Name = Clean(a.Name, MaxName),
+            // "," and "|" separate names in a widget's and a rule's list: a name cannot hold them
+            Name = Clean(a.Name is null ? null : string.Join(' ', a.Name.Split([',', '|', ' '], StringSplitOptions.RemoveEmptyEntries)), MaxName),
             Host = host,
             Port = a.Port is > 0 and <= 65535 ? a.Port : a.StartTls ? 143 : DefaultPort,
             StartTls = a.StartTls,

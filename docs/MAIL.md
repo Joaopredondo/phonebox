@@ -32,6 +32,7 @@ Microsoft 365 and Outlook.com accounts need OAuth instead of a password, which i
   failures are retried after 60 seconds, then twice as long each time, up to **Count every**. Restarting the agent and
   pressing **Test** each sign in once more with the saved password, so a server that locks an account after a few
   refused sign-ins can still lock it: fix the password before you try again.
+- An account name cannot hold "," or "|", which separate names in a widget's and a rule's list.
 - An account with no name is called "Mail" (then "Mail 2"…), never its user name. When two accounts have the same name,
   the later one gets the first free number, and an account keeps the name a widget or a rule already uses.
 - The server, the user name and the password stay on this computer. The password is write-only: the settings page never

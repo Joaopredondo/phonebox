@@ -236,6 +236,9 @@ public sealed class MailMonitorTests : IDisposable
         c = MailConfig.Normalized(new MailConfig { Accounts = [A(null), A(null)] });
         Assert.Equal(["Mail", "Mail 2"], c.Accounts.Select(a => a.Name));
         Assert.DoesNotContain(c.Accounts, a => a.Name!.Contains('@'));
+        // "," and "|" separate names in a widget's and a rule's list: a name cannot hold them
+        c = MailConfig.Normalized(new MailConfig { Accounts = [A("Work|Home"), A("A, B")] });
+        Assert.Equal(["Work Home", "A B"], c.Accounts.Select(a => a.Name));
     }
 
     [Fact]

@@ -3750,22 +3750,27 @@ setInterval(renderSlackScopes, 10000);
 const MAIL_MAX = 4;
 // the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
 const mailId = (a) => JSON.stringify([String(a.host ?? '').trim().toLowerCase(), Number(a.port) || (a.startTls ? 143 : 993), !!a.startTls, String(a.username ?? '').trim()]);
-const mailSavedIds = new WeakMap(); // row → its connection as saved, while it has a saved password
+// the connections that have a saved password, from the settings as the agent last sent them (not the form's rows, which
+// Apply JSON or an import makes anew)
+const mailSavedIds = () => {
+  try { return new Set((JSON.parse(saved || '{}').mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); } catch (_) { return new Set(); }
+};
 const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
 function renderMail() {
   const rows = cfg.mail.accounts ??= [];
   $('mailAccounts').replaceChildren(...rows.map((a, i) => {
     let testRun = 0;
-    if (a.passwordSet && !mailSavedIds.has(a)) mailSavedIds.set(a, mailId(a));
-    // a saved password is kept only while the connection is the one it was saved with: otherwise it has to be typed again
-    const kept = () => !!a.passwordSet && a.password !== '' && mailId(a) === mailSavedIds.get(a);
+    // a saved password is kept only while the connection is one it was saved with: otherwise it has to be typed again
+    const kept = () => !!a.passwordSet && a.password !== '' && mailSavedIds().has(mailId(a));
     const showKept = () => {
       password.placeholder = kept() ? '••••••••' : t('s.mail.password');
       if (removePassword) removePassword.hidden = !kept();
       retype.hidden = !(a.passwordSet && a.password !== '' && !kept() && !a.password);
     };
     const edited = () => { testRun++; state.textContent = ''; showKept(); };
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { a[key] = e.target.value; edited(); changed(); } });
+    // drop: characters the field cannot hold (a name's "," and "|" separate names in a widget's and a rule's list)
+    const text = (key, label, flex, max, drop) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { if (drop && drop.test(e.target.value)) e.target.value = e.target.value.replace(drop, ''); a[key] = e.target.value; edited(); changed(); } });
     const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port ?? 993, placeholder: '993', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
       oninput: (e) => { a.port = Number(e.target.value) || (a.startTls ? 143 : 993); edited(); changed(); } });
     const startTls = h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } },
@@ -3792,7 +3797,7 @@ function renderMail() {
       if (run === testRun) state.textContent = answer;
     };
     const row = h('div', { class: 'ha-row mail-account' },
-      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40), text('host', t('s.mail.host'), '1 1 160px', 253), port,
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40, /[,|]/g), text('host', t('s.mail.host'), '1 1 160px', 253), port,
         h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMail(); changed(); } }, '✕')),
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, text('username', t('s.mail.username'), '1 1 160px', 320), password, text('folders', t('s.mail.folders'), '1 1 160px', 400)),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, retype, state));

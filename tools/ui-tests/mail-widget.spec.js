@@ -74,7 +74,8 @@ test('it speaks the panel language', async ({ page }) => {
 test('Settings: a saved password is shown as kept only while the connection is the one it was saved with', async ({ page }) => {
   await page.goto('/settings/');
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
-  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; renderMail(); });
+  // as the agent sent them: "saved" is the settings page's copy of what it last read
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; saved = JSON.stringify(cfg); renderMail(); });
   const row = page.locator('#mailAccounts .mail-account');
   const password = row.locator('input[type=password]');
   const retype = row.locator('.mail-retype'); // the Mail card may be off screen: its own hidden flag is what counts
@@ -102,4 +103,28 @@ test('Settings: an emptied port falls back to the one STARTTLS or TLS uses', asy
   await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 143, startTls: true, username: 'me@example.test' }] }; renderMail(); });
   await page.locator('#mailAccounts input[type=number]').evaluate((e) => { e.value = ''; e.dispatchEvent(new Event('input')); });
   expect(await page.evaluate(() => cfg.mail.accounts[0].port)).toBe(143);
+});
+
+test('Settings: after Apply JSON a changed connection still asks for the password again', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; saved = JSON.stringify(cfg); renderMail(); });
+  // the user name changed in the JSON, then applied: the form's rows are new objects
+  await page.evaluate(() => {
+    const c = JSON.parse(JSON.stringify(cfg));
+    c.mail.accounts[0].username = 'you@example.test';
+    document.getElementById('json').value = JSON.stringify(c);
+    document.getElementById('applyJson').click();
+  });
+  const row = page.locator('#mailAccounts .mail-account');
+  await expect.poll(() => row.locator('.mail-retype').evaluate((e) => e.hidden)).toBe(false);
+  await expect(row.locator('input[type=password]')).not.toHaveAttribute('placeholder', '••••••••');
+});
+
+test('Settings: an account name drops "," and "|", which separate names in a widget\'s and a rule\'s list', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: '', host: 'imap.example.test', port: 993, username: 'me@example.test' }] }; renderMail(); });
+  await page.locator('#mailAccounts input[aria-label="Name"]').evaluate((e) => { e.value = 'Work|Home, 2'; e.dispatchEvent(new Event('input')); });
+  expect(await page.evaluate(() => cfg.mail.accounts[0].name)).toBe('WorkHome 2');
 });
