@@ -45,7 +45,10 @@ public sealed class MailConfig
     internal static IReadOnlyList<string> FoldersOf(MailAccount a)
     {
         var list = (a.Folders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(f => f.Length <= 200 && !f.Any(char.IsControl)).Distinct(StringComparer.Ordinal).Take(MaxFolders).ToList();
+            .Where(f => f.Length <= 200 && !f.Any(char.IsControl))
+            // INBOX is the one name IMAP compares without case: "inbox" is the same folder and is counted once
+            .Select(f => string.Equals(f, "INBOX", StringComparison.OrdinalIgnoreCase) ? "INBOX" : f)
+            .Distinct(StringComparer.Ordinal).Take(MaxFolders).ToList();
         return list.Count > 0 ? list : ["INBOX"];
     }
 
@@ -59,18 +62,24 @@ public sealed class MailConfig
             if (list.Count >= MaxAccounts) break;
             if (a is not null && Normalized(a) is { } n) list.Add(n);
         }
-        // two accounts with one name could not be told apart by a widget or a rule: the later one gets a number
+        // two accounts with one name could not be told apart by a widget or a rule: the later one gets a number that no
+        // account has as its own name, so an account a widget or a rule already names keeps its name. An unnamed account
+        // is "Mail", never its user name: the name reaches the phone and the log
+        static string Fit(string s) => s.Length > MaxName ? s[..MaxName].TrimEnd() : s;
+        var wanted = list.Select(n => Fit(n.Name ?? "Mail")).ToList();
+        var reserved = new HashSet<string>(wanted, StringComparer.OrdinalIgnoreCase);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var n in list)
+        for (var k = 0; k < list.Count; k++)
         {
-            var stem = n.Name ?? n.Username ?? "Mail";
-            var name = stem.Length > MaxName ? stem[..MaxName].TrimEnd() : stem;
+            var stem = wanted[k];
+            var name = stem;
             for (var i = 2; !names.Add(name); i++)
             {
                 var suffix = $" {i}";
                 name = stem[..Math.Min(stem.Length, MaxName - suffix.Length)].TrimEnd() + suffix;
+                if (reserved.Contains(name)) name = stem; // another account's own name: try the next number
             }
-            n.Name = name;
+            list[k].Name = name;
         }
         c.Accounts = list;
         return c;

@@ -47,8 +47,59 @@ test('with the section off, or no accounts, the widget says where to set it up',
   await expect(page.locator('.w-mail .empty')).toHaveText('No accounts. Add them in Settings › General › Mail');
 });
 
+test('a folder that could not be read is flagged next to the count of the others', async ({ page }) => {
+  const partial = [{ name: 'Work', host: 'imap.example.test', username: 'me@example.test', folders: 'INBOX, Missing' }];
+  await open(page, config({}, { enabled: true, accounts: partial }));
+  const head = page.locator('.w-mail .ml-row:not(.ml-folder)');
+  await expect(head).toHaveClass(/ml-err/);
+  await expect(head.locator('.ml-count')).toHaveText('3 · folder not found');
+  await expect(page.locator('.w-mail .ml-folder .ml-name')).toHaveText(['INBOX']);
+  // the folders option still leaves the folder lines out
+  await open(page, config({ folders: false }, { enabled: true, accounts: partial }));
+  await expect(page.locator('.w-mail .ml-folder')).toHaveCount(0);
+  await expect(page.locator('.w-mail .ml-row .ml-count')).toHaveText('3 · folder not found');
+});
+
+test('names that match no account are told apart from having no accounts', async ({ page }) => {
+  await open(page, config({ accounts: 'wrok' }));
+  await expect(page.locator('.w-mail .empty')).toHaveText('No account has the names set in this widget');
+});
+
 test('it speaks the panel language', async ({ page }) => {
   await open(page, config({}, undefined, { language: 'es' }));
   await expect(page.locator('.w-mail .w-title')).toContainText('Correo');
   await expect(page.locator('.w-mail .w-sub')).toHaveText('4 sin leer');
+});
+
+test('Settings: a saved password is shown as kept only while the connection is the one it was saved with', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 993, username: 'me@example.test', passwordSet: true }] }; renderMail(); });
+  const row = page.locator('#mailAccounts .mail-account');
+  const password = row.locator('input[type=password]');
+  const retype = row.locator('.mail-retype'); // the Mail card may be off screen: its own hidden flag is what counts
+  const type = (el, value) => el.evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, value);
+  await expect(password).toHaveAttribute('placeholder', '••••••••');
+  await expect.poll(() => retype.evaluate((e) => e.hidden)).toBe(true);
+  // another user name: the agent would drop the saved password, so the row asks for it again
+  const user = row.locator('input[aria-label="User name"]');
+  await type(user, 'you@example.test');
+  await expect.poll(() => retype.evaluate((e) => e.hidden)).toBe(false);
+  await expect(retype).toHaveText('The connection changed: type the password again');
+  await expect(password).not.toHaveAttribute('placeholder', '••••••••');
+  await type(password, 'secret');
+  await expect.poll(() => retype.evaluate((e) => e.hidden)).toBe(true);
+  // back to the saved user name, nothing typed: kept again
+  await type(password, '');
+  await type(user, 'me@example.test');
+  await expect(password).toHaveAttribute('placeholder', '••••••••');
+  await expect.poll(() => retype.evaluate((e) => e.hidden)).toBe(true);
+});
+
+test('Settings: an emptied port falls back to the one STARTTLS or TLS uses', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderMail === 'function');
+  await page.evaluate(() => { cfg.mail = { enabled: true, accounts: [{ name: 'Work', host: 'imap.example.test', port: 143, startTls: true, username: 'me@example.test' }] }; renderMail(); });
+  await page.locator('#mailAccounts input[type=number]').evaluate((e) => { e.value = ''; e.dispatchEvent(new Event('input')); });
+  expect(await page.evaluate(() => cfg.mail.accounts[0].port)).toBe(143);
 });

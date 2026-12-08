@@ -27,7 +27,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server not reachable",
       "w.mail.err.folder": "folder not found",
       "w.mail.err.other": "failed",
-      "w.mail.title": "Mail"
+      "w.mail.title": "Mail",
+      "w.mail.noMatch": "No account has the names set in this widget",
+      "s.mail.retype": "The connection changed: type the password again"
     }
   },
   "tr": {
@@ -54,7 +56,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "sunucuya ulaşılamıyor",
       "w.mail.err.folder": "klasör bulunamadı",
       "w.mail.err.other": "başarısız",
-      "w.mail.title": "Posta"
+      "w.mail.title": "Posta",
+      "w.mail.noMatch": "Bu widget'ta ayarlanan adlara sahip hesap yok",
+      "s.mail.retype": "Bağlantı değişti: parolayı yeniden yazın"
     },
     "catalog": {
       "Mail": "Posta",
@@ -89,7 +93,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "Server nicht erreichbar",
       "w.mail.err.folder": "Ordner nicht gefunden",
       "w.mail.err.other": "fehlgeschlagen",
-      "w.mail.title": "E-Mail"
+      "w.mail.title": "E-Mail",
+      "w.mail.noMatch": "Kein Konto hat die in diesem Widget eingestellten Namen",
+      "s.mail.retype": "Die Verbindung wurde geändert: Gib das Passwort erneut ein"
     },
     "catalog": {
       "Mail": "E-Mail",
@@ -124,7 +130,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "serveur injoignable",
       "w.mail.err.folder": "dossier introuvable",
       "w.mail.err.other": "échec",
-      "w.mail.title": "Courriel"
+      "w.mail.title": "Courriel",
+      "w.mail.noMatch": "Aucun compte ne porte les noms définis dans ce widget",
+      "s.mail.retype": "La connexion a changé : saisissez à nouveau le mot de passe"
     },
     "catalog": {
       "Mail": "Courriel",
@@ -159,7 +167,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "servidor inalcanzable",
       "w.mail.err.folder": "carpeta no encontrada",
       "w.mail.err.other": "falló",
-      "w.mail.title": "Correo"
+      "w.mail.title": "Correo",
+      "w.mail.noMatch": "Ninguna cuenta tiene los nombres puestos en este widget",
+      "s.mail.retype": "La conexión cambió: escribe de nuevo la contraseña"
     },
     "catalog": {
       "Mail": "Correo",
@@ -194,7 +204,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server irraggiungibile",
       "w.mail.err.folder": "cartella non trovata",
       "w.mail.err.other": "non riuscito",
-      "w.mail.title": "Posta"
+      "w.mail.title": "Posta",
+      "w.mail.noMatch": "Nessun account ha i nomi impostati in questo widget",
+      "s.mail.retype": "La connessione è cambiata: digita di nuovo la password"
     },
     "catalog": {
       "Mail": "Posta",
@@ -229,7 +241,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "servidor inacessível",
       "w.mail.err.folder": "pasta não encontrada",
       "w.mail.err.other": "falhou",
-      "w.mail.title": "Correio"
+      "w.mail.title": "Correio",
+      "w.mail.noMatch": "Nenhuma conta tem os nomes definidos neste widget",
+      "s.mail.retype": "A ligação mudou: escreva de novo a palavra-passe"
     },
     "catalog": {
       "Mail": "Correio",
@@ -264,7 +278,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "servidor inacessível",
       "w.mail.err.folder": "pasta não encontrada",
       "w.mail.err.other": "falhou",
-      "w.mail.title": "E-mail"
+      "w.mail.title": "E-mail",
+      "w.mail.noMatch": "Nenhuma conta tem os nomes definidos neste widget",
+      "s.mail.retype": "A conexão mudou: digite a senha de novo"
     },
     "catalog": {
       "Mail": "E-mail",
@@ -299,7 +315,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server inaccesibil",
       "w.mail.err.folder": "dosar negăsit",
       "w.mail.err.other": "eșuat",
-      "w.mail.title": "E-mail"
+      "w.mail.title": "E-mail",
+      "w.mail.noMatch": "Niciun cont nu are numele setate în acest widget",
+      "s.mail.retype": "Conexiunea s-a schimbat: introduceți din nou parola"
     },
     "catalog": {
       "Mail": "E-mail",
@@ -334,7 +352,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server niet bereikbaar",
       "w.mail.err.folder": "map niet gevonden",
       "w.mail.err.other": "mislukt",
-      "w.mail.title": "E-mail"
+      "w.mail.title": "E-mail",
+      "w.mail.noMatch": "Geen account heeft de namen die in deze widget zijn ingesteld",
+      "s.mail.retype": "De verbinding is gewijzigd: typ het wachtwoord opnieuw"
     },
     "catalog": {
       "Mail": "E-mail",
@@ -369,7 +389,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "serwer nieosiągalny",
       "w.mail.err.folder": "nie znaleziono folderu",
       "w.mail.err.other": "błąd",
-      "w.mail.title": "Poczta"
+      "w.mail.title": "Poczta",
+      "w.mail.noMatch": "Żadne konto nie ma nazw ustawionych w tym widżecie",
+      "s.mail.retype": "Połączenie się zmieniło: wpisz hasło ponownie"
     },
     "catalog": {
       "Mail": "Poczta",
@@ -404,7 +426,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "сервер недоступен",
       "w.mail.err.folder": "папка не найдена",
       "w.mail.err.other": "ошибка",
-      "w.mail.title": "Почта"
+      "w.mail.title": "Почта",
+      "w.mail.noMatch": "Нет учётных записей с именами, заданными в этом виджете",
+      "s.mail.retype": "Подключение изменилось: введите пароль ещё раз"
     },
     "catalog": {
       "Mail": "Почта",
@@ -439,7 +463,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "ο διακομιστής δεν είναι προσβάσιμος",
       "w.mail.err.folder": "ο φάκελος δεν βρέθηκε",
       "w.mail.err.other": "απέτυχε",
-      "w.mail.title": "Αλληλογραφία"
+      "w.mail.title": "Αλληλογραφία",
+      "w.mail.noMatch": "Κανένας λογαριασμός δεν έχει τα ονόματα που ορίστηκαν σε αυτό το widget",
+      "s.mail.retype": "Η σύνδεση άλλαξε: πληκτρολογήστε ξανά τον κωδικό"
     },
     "catalog": {
       "Mail": "Αλληλογραφία",
@@ -474,7 +500,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "không tới được máy chủ",
       "w.mail.err.folder": "không tìm thấy thư mục",
       "w.mail.err.other": "thất bại",
-      "w.mail.title": "Thư"
+      "w.mail.title": "Thư",
+      "w.mail.noMatch": "Không có tài khoản nào có tên được đặt trong tiện ích này",
+      "s.mail.retype": "Kết nối đã thay đổi: hãy nhập lại mật khẩu"
     },
     "catalog": {
       "Mail": "Thư",
@@ -509,7 +537,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "无法连接服务器",
       "w.mail.err.folder": "未找到文件夹",
       "w.mail.err.other": "失败",
-      "w.mail.title": "邮件"
+      "w.mail.title": "邮件",
+      "w.mail.noMatch": "没有账户使用此小组件中设置的名称",
+      "s.mail.retype": "连接已更改：请重新输入密码"
     },
     "catalog": {
       "Mail": "邮件",
@@ -544,7 +574,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "サーバーに接続できません",
       "w.mail.err.folder": "フォルダーが見つかりません",
       "w.mail.err.other": "失敗",
-      "w.mail.title": "メール"
+      "w.mail.title": "メール",
+      "w.mail.noMatch": "このウィジェットで設定した名前のアカウントはありません",
+      "s.mail.retype": "接続が変わりました。パスワードをもう一度入力してください"
     },
     "catalog": {
       "Mail": "メール",
@@ -579,7 +611,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "서버에 연결할 수 없음",
       "w.mail.err.folder": "폴더를 찾을 수 없음",
       "w.mail.err.other": "실패",
-      "w.mail.title": "메일"
+      "w.mail.title": "메일",
+      "w.mail.noMatch": "이 위젯에 설정한 이름의 계정이 없습니다",
+      "s.mail.retype": "연결이 바뀌었습니다. 비밀번호를 다시 입력하세요"
     },
     "catalog": {
       "Mail": "메일",
@@ -614,7 +648,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server tidak terjangkau",
       "w.mail.err.folder": "folder tidak ditemukan",
       "w.mail.err.other": "gagal",
-      "w.mail.title": "Surel"
+      "w.mail.title": "Surel",
+      "w.mail.noMatch": "Tidak ada akun dengan nama yang diatur di widget ini",
+      "s.mail.retype": "Koneksi berubah: ketik ulang kata sandi"
     },
     "catalog": {
       "Mail": "Surel",
@@ -649,7 +685,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "เข้าถึงเซิร์ฟเวอร์ไม่ได้",
       "w.mail.err.folder": "ไม่พบโฟลเดอร์",
       "w.mail.err.other": "ล้มเหลว",
-      "w.mail.title": "อีเมล"
+      "w.mail.title": "อีเมล",
+      "w.mail.noMatch": "ไม่มีบัญชีที่ใช้ชื่อตามที่ตั้งไว้ในวิดเจ็ตนี้",
+      "s.mail.retype": "การเชื่อมต่อเปลี่ยนไป: พิมพ์รหัสผ่านอีกครั้ง"
     },
     "catalog": {
       "Mail": "อีเมล",
@@ -684,7 +722,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "сервер недоступний",
       "w.mail.err.folder": "теку не знайдено",
       "w.mail.err.other": "помилка",
-      "w.mail.title": "Пошта"
+      "w.mail.title": "Пошта",
+      "w.mail.noMatch": "Немає облікових записів з іменами, заданими в цьому віджеті",
+      "s.mail.retype": "Підключення змінилося: введіть пароль ще раз"
     },
     "catalog": {
       "Mail": "Пошта",
@@ -719,7 +759,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "सर्वर तक नहीं पहुँचा जा सका",
       "w.mail.err.folder": "फ़ोल्डर नहीं मिला",
       "w.mail.err.other": "विफल",
-      "w.mail.title": "मेल"
+      "w.mail.title": "मेल",
+      "w.mail.noMatch": "इस विजेट में सेट किए गए नामों वाला कोई खाता नहीं है",
+      "s.mail.retype": "कनेक्शन बदल गया: पासवर्ड फिर से टाइप करें"
     },
     "catalog": {
       "Mail": "मेल",
@@ -754,7 +796,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "server nedostupný",
       "w.mail.err.folder": "složka nenalezena",
       "w.mail.err.other": "selhalo",
-      "w.mail.title": "Pošta"
+      "w.mail.title": "Pošta",
+      "w.mail.noMatch": "Žádný účet nemá názvy nastavené v tomto widgetu",
+      "s.mail.retype": "Připojení se změnilo: zadejte heslo znovu"
     },
     "catalog": {
       "Mail": "Pošta",
@@ -789,7 +833,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "تعذّر الوصول إلى الخادم",
       "w.mail.err.folder": "المجلد غير موجود",
       "w.mail.err.other": "فشل",
-      "w.mail.title": "البريد"
+      "w.mail.title": "البريد",
+      "w.mail.noMatch": "لا يوجد حساب بالأسماء المحددة في هذه الأداة",
+      "s.mail.retype": "تغيّر الاتصال: اكتب كلمة المرور مرة أخرى"
     },
     "catalog": {
       "Mail": "البريد",
@@ -824,7 +870,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.mail.err.network": "無法連線到伺服器",
       "w.mail.err.folder": "找不到資料夾",
       "w.mail.err.other": "失敗",
-      "w.mail.title": "郵件"
+      "w.mail.title": "郵件",
+      "w.mail.noMatch": "沒有帳戶使用此小工具中設定的名稱",
+      "s.mail.retype": "連線已變更：請重新輸入密碼"
     },
     "catalog": {
       "Mail": "郵件",

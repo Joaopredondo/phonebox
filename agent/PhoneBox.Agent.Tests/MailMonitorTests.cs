@@ -220,6 +220,25 @@ public sealed class MailMonitorTests : IDisposable
     // ---------------------------------------------------------------- the rule and the phone's path
 
     [Fact]
+    public void InboxIsCountedOnceWhateverItsCase()
+    {
+        Assert.Equal(["INBOX", "Clients"], MailConfig.FoldersOf(new MailAccount { Folders = "INBOX, inbox, Clients, Inbox" }));
+        Assert.Equal(["Clients", "clients"], MailConfig.FoldersOf(new MailAccount { Folders = "Clients, clients" })); // other names keep their case
+    }
+
+    [Fact]
+    public void AnAccountKeepsItsNameAndAnUnnamedOneIsNeverItsUserName()
+    {
+        static MailAccount A(string? name) => new() { Name = name, Host = "imap.example.test", Username = User };
+        // "New" renamed to "Work": the account already called "Work 2" keeps its name, the renamed one gets "Work 3"
+        var c = MailConfig.Normalized(new MailConfig { Accounts = [A("Work"), A("Work"), A("Work 2"), A(null)] });
+        Assert.Equal(["Work", "Work 3", "Work 2", "Mail"], c.Accounts.Select(a => a.Name));
+        c = MailConfig.Normalized(new MailConfig { Accounts = [A(null), A(null)] });
+        Assert.Equal(["Mail", "Mail 2"], c.Accounts.Select(a => a.Name));
+        Assert.DoesNotContain(c.Accounts, a => a.Name!.Contains('@'));
+    }
+
+    [Fact]
     public async Task TheRuleSeesTheUnreadCountOfTheAccountsItNames()
     {
         _imap.Unseen["INBOX"] = 2;

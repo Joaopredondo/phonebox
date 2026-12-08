@@ -1089,8 +1089,10 @@
         const name = String(a.name || '').trim() || 'Mail';
         if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
         const names = String(a.folders || '').split(',').map((f) => f.trim()).filter(Boolean);
-        const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 }));
-        return { name, state: 'ok', errorKind: null, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+        // a folder called "Missing" is not found, as on a server that has no such folder: the others still count
+        const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 })).filter((f) => f.name !== 'Missing');
+        const errorKind = names.includes('Missing') ? 'folder' : null;
+        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
       }) });
     }
     if (path === '/api/websites') {

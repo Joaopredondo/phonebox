@@ -3748,15 +3748,26 @@ setInterval(renderSlackScopes, 10000);
 // Mail accounts: one row per account, as the Klipper printers. The password is write-only ("passwordSet" instead); Test
 // signs in once with the account typed in the row and counts its folders
 const MAIL_MAX = 4;
+// the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
+const mailId = (a) => JSON.stringify([String(a.host ?? '').trim().toLowerCase(), Number(a.port) || (a.startTls ? 143 : 993), !!a.startTls, String(a.username ?? '').trim()]);
+const mailSavedIds = new WeakMap(); // row → its connection as saved, while it has a saved password
 const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
 function renderMail() {
   const rows = cfg.mail.accounts ??= [];
   $('mailAccounts').replaceChildren(...rows.map((a, i) => {
     let testRun = 0;
-    const edited = () => { testRun++; state.textContent = ''; };
+    if (a.passwordSet && !mailSavedIds.has(a)) mailSavedIds.set(a, mailId(a));
+    // a saved password is kept only while the connection is the one it was saved with: otherwise it has to be typed again
+    const kept = () => !!a.passwordSet && a.password !== '' && mailId(a) === mailSavedIds.get(a);
+    const showKept = () => {
+      password.placeholder = kept() ? '••••••••' : t('s.mail.password');
+      if (removePassword) removePassword.hidden = !kept();
+      retype.hidden = !(a.passwordSet && a.password !== '' && !kept() && !a.password);
+    };
+    const edited = () => { testRun++; state.textContent = ''; showKept(); };
     const text = (key, label, flex, max) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { a[key] = e.target.value; edited(); changed(); } });
     const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port ?? 993, placeholder: '993', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
-      oninput: (e) => { a.port = Number(e.target.value) || 993; edited(); changed(); } });
+      oninput: (e) => { a.port = Number(e.target.value) || (a.startTls ? 143 : 993); edited(); changed(); } });
     const startTls = h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } },
       h('input', { type: 'checkbox', checked: !!a.startTls, onchange: (e) => { a.startTls = e.target.checked; if (e.target.checked && (a.port ?? 993) === 993) { a.port = 143; port.value = 143; } else if (!e.target.checked && a.port === 143) { a.port = 993; port.value = 993; } edited(); changed(); } }),
       h('span', {}, t('s.mail.startTls')));
@@ -3768,6 +3779,7 @@ function renderMail() {
       oninput: (e) => { if (e.target.value) a.password = e.target.value; else if (a.passwordSet && a.removing) a.password = ''; else delete a.password; edited(); changed(); } });
     const removePassword = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(a); a.password = ''; renderMail(); changed(); } }, t('s.mail.removePassword')) : null;
     const state = h('span', { class: 'hint mail-state', role: 'status' });
+    const retype = h('span', { class: 'hint mail-retype', hidden: true }, t('s.mail.retype'));
     const runTest = async () => {
       const run = ++testRun; // only the latest test of this row writes its answer
       state.textContent = t('panel.connecting');
@@ -3783,7 +3795,8 @@ function renderMail() {
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40), text('host', t('s.mail.host'), '1 1 160px', 253), port,
         h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMail(); changed(); } }, '✕')),
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, text('username', t('s.mail.username'), '1 1 160px', 320), password, text('folders', t('s.mail.folders'), '1 1 160px', 400)),
-      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, state));
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, retype, state));
+    showKept();
     return row;
   }));
   $('mailAdd').disabled = rows.length >= MAIL_MAX;

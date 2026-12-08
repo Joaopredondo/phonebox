@@ -163,7 +163,9 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             // a refused password is not tried again until the settings change: a server may lock an account that keeps trying
             if (status.ErrorKind == "auth") return;
             failures = status.State == Error ? failures + 1 : 0;
-            var wait = failures == 0 ? every : TimeSpan.FromSeconds(Math.Min(every.TotalSeconds, 30 * Math.Pow(2, failures - 1)));
+            // after a failure: 60 s, then twice as long each time, up to the account's interval; never under the minimum
+            var wait = failures == 0 ? every
+                : TimeSpan.FromSeconds(Math.Min(every.TotalSeconds, MailConfig.MinEverySec * Math.Pow(2, Math.Min(failures - 1, 10))));
             try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { return; }
         }
     }

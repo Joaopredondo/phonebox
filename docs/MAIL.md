@@ -28,8 +28,12 @@ Microsoft 365 and Outlook.com accounts need OAuth instead of a password, which i
 - TLS is required: port 993 is TLS from the start, and with **STARTTLS** the upgrade must succeed before the password is
   sent. The server's certificate is always checked, with no way to skip the check.
 - `STATUS` does not open the folder, so nothing in it can be marked read, and no message is fetched.
-- After the server refuses the password, the account is not tried again until you change it, so a wrong password cannot
-  get the account locked.
+- After the server refuses the password, the account is not counted again until you change the account's settings. Other
+  failures are retried after 60 seconds, then twice as long each time, up to **Count every**. Restarting the agent and
+  pressing **Test** each sign in once more with the saved password, so a server that locks an account after a few
+  refused sign-ins can still lock it: fix the password before you try again.
+- An account with no name is called "Mail" (then "Mail 2"…), never its user name. When two accounts have the same name,
+  the later one gets the first free number, and an account keeps the name a widget or a rule already uses.
 - The server, the user name and the password stay on this computer. The password is write-only: the settings page never
   shows it again. None of them reach the phone, the log or an error message.
 - The phone gets each account's name, its folders' names and unread counts, the kind of a failure (sign-in refused,

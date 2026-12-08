@@ -409,7 +409,8 @@ in the computer's browser. More in [TRELLO.md](TRELLO.md).
 The **Mail** widget shows how many messages are unread in each of your IMAP accounts and folders. Add the accounts in
 **Settings › General › Mail** (for Gmail and most providers, with an app password) and press **Test**. The agent signs in
 over TLS and asks the server for the unread counts only, every 2 minutes while a widget or an enabled **there is unread
-mail** rule uses the account; it never opens a folder or marks anything read. The phone gets names and counts only. More
+mail** rule uses the account; it never opens a folder or marks anything read. The phone gets account and folder names, counts, each account's state, the kind of a failure and when
+it was counted. More
 in [MAIL.md](MAIL.md).
 
 ### Website status
