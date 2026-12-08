@@ -834,6 +834,13 @@ const dcTake = (page, shown) => {
 W['discord-bar'] = {
   needs: ['tick', 'fast'],
   create(box, { o, page, reflow }) {
+    const tint = o.useCustomBackground && /^#[0-9a-f]{6}$/i.test(o.backgroundColor)
+      ? o.backgroundColor.slice(1).match(/../g).map(hex => parseInt(hex, 16)).join(', ')
+      : null;
+    if (tint) {
+      box.dataset.discordBarTint = '';
+      box.style.setProperty('--discord-bar-bg-rgb', tint);
+    }
     let data = null, lastKey = '', busy = null;
     let share = null, shareBusy = false, shareWaiting = false, shareNext = 0;
     const rings = new Map();

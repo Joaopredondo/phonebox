@@ -1523,9 +1523,10 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 
 /* Discord current-channel bar. Wide: names and labelled buttons; narrower: round icon buttons, then stacked
    avatars, then only the name and the buttons; two rows tall or more: stacked, the buttons in a row at the bottom. */
-.w-discord-bar { background: #5865f2; border-color: #5865f2; color: #fff; }
+.w-discord-bar { background: var(--tile-card); color: var(--text); }
+.w.w-discord-bar[data-discord-bar-tint] { background: rgba(var(--discord-bar-bg-rgb), var(--tile-fill, 1)); }
 .w-discord-bar[hidden] { display: none; }
-.w-discord-bar .empty { color: rgba(255, 255, 255, .8); }
+.w-discord-bar .empty { color: var(--muted); }
 .dcb { height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 18px; }
 .dcb-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .dcb-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1536,9 +1537,9 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcb-chip { flex: none; display: inline-flex; align-items: center; gap: 7px; padding-block: 3px; padding-inline: 3px 11px; border-radius: 999px; background: rgba(0, 0, 0, .25); font-size: 14px; }
 .dcb-av { flex: none; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: #3b3f4a; font-size: 11px; font-weight: 700; color: #fff; }
 .dcb-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dcb-chip.speaking .dcb-av, .dcb-av.speaking { box-shadow: 0 0 0 2px #5865f2, 0 0 0 4px #23a55a; }
+.dcb-chip.speaking .dcb-av, .dcb-av.speaking { box-shadow: 0 0 0 2px #23a55a; }
 .dcb-stack { display: none; align-items: center; }
-.dcb-stack .dcb-av { border: 2px solid #5865f2; margin-inline-start: -8px; }
+.dcb-stack .dcb-av { border: 2px solid var(--bg); margin-inline-start: -8px; }
 .dcb-stack .dcb-av:first-child { margin-inline-start: 0; }
 .dcb-btns { flex: none; display: flex; gap: 8px; }
 .dcb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 54px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(0, 0, 0, .28); color: #fff; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; }
@@ -1553,7 +1554,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcb-sub { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dcb-btn { position: relative; }
 .dcb-btn.share.live { background: #f23f43; }
-.dcb-dot { position: absolute; top: 2px; inset-inline-end: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f23f43; box-shadow: 0 0 0 2px #5865f2; }
+.dcb-dot { position: absolute; top: 2px; inset-inline-end: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f23f43; box-shadow: 0 0 0 2px var(--bg); }
 /* less room: Sound goes first, then Chat, then Stop (Mic and Leave stay) */
 @container (max-width: 640px) { .dcb-btns.n5 .dcb-btn.deafen { display: none; } }
 @container (max-width: 560px) { .dcb-btns.n4 .dcb-btn.deafen, .dcb-btns.n5 .dcb-btn.chat { display: none; } .dcb-sub { display: none; } }
@@ -1586,7 +1587,11 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 @container (min-height: 200px) {
   .dcb { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 14px 16px; gap: 10px; }
   .dcb-info { flex: 1; min-height: 0; }
-  .dcb-chips { flex-wrap: wrap; }
+  .dcb-head { flex: none; }
+  .dcb-chips { display: flex; align-self: stretch; align-content: flex-start; flex-wrap: wrap; min-height: 0; overflow: auto; padding: 4px; }
+  .dcb-chip { box-sizing: border-box; max-width: 100%; }
+  .dcb-chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dcb-stack { display: none; }
   .dcb-btns { width: 100%; }
   .dcb-btn { flex: 1; width: auto; height: 50px; border-radius: 14px; padding: 0 8px; }
 }

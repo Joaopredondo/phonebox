@@ -31,6 +31,27 @@ test('the bar shows the channel, who is there and its buttons, and mutes', async
   expect(errors).toEqual([]);
 });
 
+test('a tall six-column Discord bar shows member names alongside avatars', async ({ page }) => {
+  await show(page, [bar('b', 0, 0, 6, 6)]);
+  const b = page.locator('.w-discord-bar');
+  await expect(b.locator('.dcb-chip', { hasText: 'Ada' })).toBeVisible();
+  await expect(b.locator('.dcb-stack')).toBeHidden();
+});
+
+test('Discord bar tint follows the tile fill, including zero', async ({ page }) => {
+  const options = { useCustomBackground: true, backgroundColor: '#4d2c56' };
+  const appearance = { useGlobalFill: false, widgetFill: 38 };
+  await show(page, [
+    { ...bar('tint', 0, 0, 12, 1, options), appearance },
+    { ...bar('clear', 0, 1, 12, 1, options), appearance: { ...appearance, widgetFill: 0 } },
+    { ...bar('theme', 0, 2, 12, 1), appearance: { ...appearance, widgetFill: 0 } },
+  ]);
+  const bars = page.locator('.w-discord-bar');
+  await expect(bars.nth(0)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0.38)');
+  await expect(bars.nth(1)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0)');
+  await expect(bars.nth(2)).toHaveCSS('background-color', /^rgba\(\d+, \d+, \d+, 0\)$/);
+});
+
 test('outside a channel the bar hides after a short wait and the widget below takes its row', async ({ page }) => {
   await show(page, [bar('b', 0, 0, 12, 1), note('below', 0, 1, 12, 5)], { discord: { allowControl: true } });
   const b = page.locator('.w-discord-bar');
