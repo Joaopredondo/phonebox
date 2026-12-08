@@ -738,6 +738,7 @@
       's.hermes.shareSessionTitles': 'Show Hermes session titles on the phone (Hermes writes a title for each session)',
   's.hermes.office': 'Show the Hermes Office (agents and kanban)',
   's.hermes.shareTaskTitles': 'Show kanban task titles on the phone (off by default; counts are shown either way)',
+  's.hermes.taskLimit': 'Kanban tasks sent per board (1-200; higher values send more data to the phone)',
       's.vibe.approvalsHint': 'Mistral Vibe permission prompts reach the phone through the agent\'s loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.',
       's.vibe.askOnPhone': 'Ask on the phone for Vibe',
       's.vibe.timeout': 'Seconds to answer before the terminal takes over',

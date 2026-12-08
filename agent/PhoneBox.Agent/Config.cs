@@ -717,6 +717,10 @@ public sealed class HermesConfig
     /// it stays off the phone until this is on; the board's counts travel either way. Off by default.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareTaskTitles { get; set; }
+    /// <summary>Maximum kanban tasks sent per board (1-200). Higher values send more data to the phone; off-by-default-ish
+    /// small cap keeps a big board from flooding a panel. Defaults to 24.</summary>
+    [JsonConverter(typeof(HermesTaskLimitJsonConverter))]
+    public int TaskLimit { get; set; } = 24;
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
@@ -2147,6 +2151,20 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
 }
 
 /// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
+/// <summary>Reads the Hermes kanban task cap (1-200); a malformed value falls back to 24.</summary>
+internal sealed class HermesTaskLimitJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 1, 200);
+        reader.Skip();
+        return 24;
+    }
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
 internal sealed class HermesSectionJsonConverter : JsonConverter<HermesConfig>
 {
     public override bool HandleNull => true;

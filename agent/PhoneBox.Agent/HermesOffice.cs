@@ -17,8 +17,8 @@ public static class HermesOffice
     private static readonly TimeSpan BusyWindow = TimeSpan.FromSeconds(90);
     /// <summary>Online but quiet longer than this reads as "offline": no live work, no recent activity.</summary>
     private static readonly TimeSpan IdleWindow = TimeSpan.FromHours(24);
-    /// <summary>Tasks per board in one frame; the widget trims further by the space it has.</summary>
-    internal const int TaskLimit = 24;
+    /// <summary>Default cap on tasks per board when the setting is unset.</summary>
+    internal const int DefaultTaskLimit = 24;
     /// <summary>Reading nine SQLite stores on every frame would be waste; the office changes slowly.</summary>
     private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(10);
 
@@ -30,23 +30,24 @@ public static class HermesOffice
     {
         if (!config.Office) return null;
         var root = home ?? SessionMonitor.HermesHome();
-        var key = root + "|" + (config.ShareTaskTitles ? "titles" : "counts");
+        var limit = config.TaskLimit <= 0 ? DefaultTaskLimit : Math.Clamp(config.TaskLimit, 1, 200);
+    var key = root + "|" + (config.ShareTaskTitles ? "titles" : "counts") + "|" + limit;
         lock (Gate)
         {
             var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (_cache is { } hit && hit.Key == key && now - hit.At < (long)CacheFor.TotalMilliseconds) return hit.Value;
-            var value = Read(root, config.ShareTaskTitles, now);
+            var value = Read(root, config.ShareTaskTitles, now, limit);
             _cache = (key, now, value);
             return value;
         }
     }
 
     /// <summary>Reads the office now, without the frame cache (tests and a switch just turned on).</summary>
-    internal static HermesOfficeSnapshot Read(string home, bool titles, long nowMs)
+    internal static HermesOfficeSnapshot Read(string home, bool titles, long nowMs, int taskLimit = 0)
     {
         var online = GatewayOnline(home);
         var agents = Agents(home, online, nowMs);
-        return new HermesOfficeSnapshot(online, titles, agents, Boards(home, titles));
+        return new HermesOfficeSnapshot(online, titles, agents, Boards(home, titles, taskLimit));
     }
 
     private static List<HermesOfficeAgent> Agents(string home, bool online, long nowMs)
@@ -160,7 +161,7 @@ public static class HermesOffice
     /// kanban.db (its tasks). The database's status column is reported as it is: a board with its own states is not
     /// folded into another's.
     /// </summary>
-    private static List<HermesOfficeBoard> Boards(string home, bool titles)
+    private static List<HermesOfficeBoard> Boards(string home, bool titles, int taskLimit = 0)
     {
         var boards = new List<HermesOfficeBoard>();
         var dir = Path.Combine(home, "kanban", "boards");
@@ -196,7 +197,7 @@ public static class HermesOffice
                                              WHEN 'doing' THEN 3 WHEN 'in_progress' THEN 3 WHEN 'review' THEN 4
                                              ELSE 5 END,
                                  priority DESC, COALESCE(completed_at, started_at, created_at) DESC
-                        LIMIT {TaskLimit};
+                        LIMIT {Math.Clamp(taskLimit <= 0 ? DefaultTaskLimit : taskLimit, 1, 200)};
                         """;
                     using var r = cmd.ExecuteReader();
                     while (r.Read())
