@@ -651,6 +651,17 @@
   const jfMovie = (n, title, year, progress = null) => ({ id: jfId(n), title, name: null, season: null, episode: null, year, progress, poster: jfId(n), tag: 'p' + n });
   const jfEpisode = (n, series, title, name, season, episode, progress = null) => ({ id: jfId(n), title, name, season, episode, year: null, progress, poster: jfId(series), tag: 'p' + series });
   const jfSame = (a, b) => { const u = (x) => { try { const y = new URL(x); return y.origin + y.pathname.replace(/\/+$/, ''); } catch (_) { return ''; } }; return u(a) === u(b); };
+  // what JellyfinConfig.ParseServer and UsableKey accept: https, or http to a local address or a name; letters and digits
+  const jfServer = (text) => {
+    const s = String(text ?? '').trim();
+    let u;
+    try { u = new URL(s); } catch (_) { return false; }
+    if (!/^https?:\/\//i.test(s) || /[\s?#\\]/.test(s) || s.length > 2048 || u.username || u.password) return false;
+    const ip = /^\[/.test(u.hostname) ? /^\[(::1\]|f[cd]|fe[89ab])/i.test(u.hostname)
+      : !/^[\d.]+$/.test(u.hostname) || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(u.hostname);
+    return u.protocol === 'https:' || ip;
+  };
+  const jfKey = (key) => /^[a-z0-9]{1,128}$/i.test(String(key).trim());
   const jfState = (c) => {
     const none = { errorKind: null, userError: null, playing: [], resume: [], latest: [] };
     const j = c.jellyfin || { enabled: true, url: 'http://192.168.1.10:8096', apiKey: 'demo', userId: JF_USERS[0].id };
@@ -1092,8 +1103,10 @@
     // enabled page shows are filled, a user is needed for the two lists, and a poster is served only for an id handed out
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
-      if (!/^https?:\/\/[^/]/.test(sent.url || '')) return json({ ok: false, errorKind: 'config', users: [] });
-      if (!(sent.apiKey ?? (jfSame(sent.url, stored.url) ? stored.apiKey : null))) return json({ ok: false, errorKind: 'noKey', users: [] });
+      if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
+      const key = sent.apiKey ?? (jfSame(sent.url, stored.url) ? stored.apiKey : null);
+      if (!key?.trim()) return json({ ok: false, errorKind: 'noKey', users: [] });
+      if (!jfKey(key)) return json({ ok: false, errorKind: 'auth', users: [] });
       return json({ ok: true, errorKind: null, users: JF_USERS });
     }
     if (path === '/api/jellyfin') return json(jfState(await config()));
@@ -1502,6 +1515,8 @@
         if (c.jellyfin) { // the key is write-only: left out it is kept, for the same address only, and "" removes it
           const old = (await config()).jellyfin || {};
           c.jellyfin.apiKey ??= jfSame(c.jellyfin.url, old.url) ? old.apiKey : undefined;
+          if (c.jellyfin.url?.trim() && !jfServer(c.jellyfin.url)) return json({ error: 'The Jellyfin address must start with https://, or with http:// for a server on your local network' }, 400);
+          if (c.jellyfin.apiKey?.trim() && !jfKey(c.jellyfin.apiKey)) return json({ error: 'The Jellyfin API key can only have letters and digits' }, 400);
           if (!c.jellyfin.apiKey) delete c.jellyfin.apiKey;
           delete c.jellyfin.apiKeySet;
         }

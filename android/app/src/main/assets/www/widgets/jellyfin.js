@@ -1,11 +1,11 @@
-import { API, PANEL_HEADERS, api, fmtTime, h, t } from '../main.js';
+import { API, PANEL_HEADERS, api, curPage, fmtTime, h, pages, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 import { gameInitials } from './steam-library.js';
 
 // ---------------------------------------------------------------- Jellyfin: now playing, continue watching, latest additions
-// The agent reads the server set in Settings › General › Jellyfin, only while a widget on an enabled page shows it, so the
-// widget reads /api/jellyfin: titles, progress, who plays on what, and poster ids. A poster is asked of the agent by such an
+// The agent reads the server set in Settings › General › Jellyfin only when a widget asks, and the widget asks only while it
+// is on screen. It reads /api/jellyfin: titles, progress, who plays on what, and poster ids. A poster is asked of the agent by such an
 // id. The server's address and key never reach the phone, and the widget has no controls.
 
 const ERRORS = { auth: 'auth', notJellyfin: 'notJellyfin', notLocal: 'notLocal', redirect: 'redirect', tls: 'tls',
@@ -15,6 +15,8 @@ const jellyfinError = (kind) => t('w.jellyfin.err.' + (ERRORS[kind] || 'other'))
 // the posters loaded so far, shared by every Jellyfin widget on the panel: id and tag (it changes with the picture) → object URL
 const posters = new Map();
 const MAX_POSTERS = 60, RETRY_MS = 60_000;
+// over USB the app gives the agent 4 s less than this, which must still be more than the agent gives the server (8 s)
+const TIMEOUT_MS = 15_000;
 
 function posterUrl(item) {
   const key = JSON.stringify([item.poster, item.tag]);
@@ -26,7 +28,7 @@ function posterUrl(item) {
   }
   const entry = { url: null, failedAt: 0, ready: null };
   // fetch, not <img src>: only the panel's own requests carry its header, so a Custom HTML widget can't read the posters
-  entry.ready = fetch(`${API}/jellyfin/poster?id=${encodeURIComponent(item.poster)}`, { cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '10000' } })
+  entry.ready = fetch(`${API}/jellyfin/poster?id=${encodeURIComponent(item.poster)}`, { cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(TIMEOUT_MS) } })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
     .then((blob) => { entry.url = URL.createObjectURL(blob); return entry.url; })
     .catch(() => { entry.failedAt = Date.now(); return null; });
@@ -39,12 +41,12 @@ function posterUrl(item) {
   return entry;
 }
 
-/** A poster over the title's initials, which stay when there is no picture. */
+/** A poster over the title's initials, which stay when there is no picture. `loadPoster` asks again for one that failed. */
 function posterEl(item) {
   const box = h('div', 'jf-poster', h('span', 'jf-initials', gameInitials(item.title)));
   if (!item.poster) return box;
   const show = (url) => {
-    if (!url) return;
+    if (!url || box.querySelector('img')) return;
     const img = h('img');
     img.alt = '';
     img.decoding = 'async';
@@ -52,8 +54,15 @@ function posterEl(item) {
     img.src = url;
     box.append(img);
   };
-  const entry = posterUrl(item);
-  if (entry.url) show(entry.url); else entry.ready.then(show);
+  let asked = null;
+  box.loadPoster = () => {
+    if (asked && !asked.failedAt) return; // shown, on its way, or not a picture: only a failed one is asked for again
+    const entry = posterUrl(item); // the same failed one until it is time to retry
+    if (entry === asked) return;
+    asked = entry;
+    if (entry.url) show(entry.url); else entry.ready.then(show);
+  };
+  box.loadPoster();
   return box;
 }
 
@@ -88,7 +97,7 @@ const nextTile = (item) => tile(item, [episodeCode(item), t('w.jellyfin.next')].
 
 W.jellyfin = {
   needs: ['tick'],
-  create(box, { o }) {
+  create(box, { o, page }) {
     const limit = Math.max(1, Math.min(12, Math.round(Number(o.limit)) || 8));
     let data = null, failed = false;
     const section = (title, list) => {
@@ -130,9 +139,17 @@ W.jellyfin = {
       note.hidden = !text;
       if (note.textContent !== text) note.textContent = text;
     };
-    // longer than the agent gives the server to answer (8 s), so its reason arrives instead of "unavailable"
-    const load = () => api('/jellyfin', 'GET', 12_000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
-    const tick = every(10_000, async () => { const ok = await load(); render(); return ok; }, 10_000);
-    return { update: tick };
+    const load = () => api('/jellyfin', 'GET', TIMEOUT_MS).then((r) => { data = r; failed = false; }, () => { failed = true; });
+    // ticks also reach the neighbouring pages and the Smart Stack cards that aren't showing: the server is not asked for those
+    const visible = () => box.isConnected && !document.hidden && !document.body.classList.contains('night')
+      && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+    let busy = false; // an answer can take longer than the interval: one read at a time, so an older one never lands last
+    const tick = every(10_000, async () => {
+      busy = true;
+      try { await load(); } finally { busy = false; }
+      render();
+      for (const p of body.querySelectorAll('.jf-poster')) p.loadPoster?.();
+    });
+    return { update: () => { if (!busy && visible()) tick(); } };
   },
 };

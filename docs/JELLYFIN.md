@@ -2,11 +2,11 @@
 
 The **Jellyfin** widget shows your [Jellyfin](https://jellyfin.org) server in three sections, each of which can be hidden:
 
-- **Now playing**: every stream on the server, with its title, the user, the device and the progress.
+- **Now playing**: what is playing on the server (at most 6 streams), with its title, the user, the device and the progress.
 - **Continue watching**: what one chosen user started, then the next episodes of their series. A series that was started
   is not listed again by its next episode.
 - **Latest additions**: the films and episodes added last that this user can see. A series is listed once, with its newest
-  episode.
+  episode. The agent looks at the 500 newest films and episodes at most, so after a very large import it can show fewer titles.
 
 It only reads: it has no playback controls, and the agent sends the server nothing but GET requests.
 
@@ -37,14 +37,17 @@ The saved key belongs to the saved address. When you change the address, enter t
 
 ## When the server is asked
 
-Only while a phone or tablet shows the widget and the widget is on an enabled page: what is playing at most every 8
-seconds, the two lists at most once a minute, however many phones look. A section that no widget shows is not asked for.
+Only while the widget is on the screen of a phone, a tablet or a browser: not for another page, a Smart Stack card that isn't
+showing or the night screen. What is playing is read at most every 8 seconds and the two lists at most once a minute,
+however many phones look; after a failed read everything is asked for again with the next one. A section that no widget on an
+enabled page shows is not asked for.
 Posters are kept in memory, so one is fetched again only after it was dropped from there.
 
 ## Privacy
 
 The address, the key and the chosen user are stored in `config.json` on this computer. The key is write-only: the settings
-page never gets it back. None of them is sent to the phone or written to the log.
+page never gets it back. The address, the key and the user's id are never sent to the phone, and
+none of these is written to the log. The chosen user's name reaches the phone only as anyone else's does: while they play something.
 
 The phone asks the agent for `/api/jellyfin` and gets the titles, the episode numbers, the progress and, for what is playing,
 the user's name and the device's name: whoever sees the panel sees what others on the server watch. Turn **Show what is

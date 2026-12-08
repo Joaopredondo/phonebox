@@ -25,7 +25,10 @@ async function answer(page, value) {
     let real;
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => async (url, init) => {
       const path = String(url?.url || url);
+      if (/\/api\/jellyfin\/poster/.test(path) && window.__noPosters) { window.__noPosters++; return new Response('', { status: 404 }); }
       if (!/\/api\/jellyfin(\?|$)/.test(path)) return real(url, init);
+      window.__asked = (window.__asked || 0) + 1;
+      if (window.__jf === 'slow') return new Promise((done, fail) => { window.__fail = () => fail(new TypeError('late')); });
       if (window.__jf === 'down') throw new TypeError('down');
       return new Response(JSON.stringify(window.__jf), { headers: { 'Content-Type': 'application/json' } });
     }, set: (f) => { real = f; } });
@@ -100,6 +103,72 @@ test('a failure replaces the rows, and they come back', async ({ page }) => {
   await expect(note).toBeHidden();
 });
 
+const asked = (page) => page.evaluate(() => window.__asked || 0);
+const film = { id: 'f'.repeat(32), title: 'A film', name: null, season: null, episode: null, year: 2020, progress: null, poster: 'f'.repeat(32), tag: 'a' };
+
+test('the server is asked only for the page that is showing', async ({ page }) => {
+  await page.clock.install();
+  await answer(page, { state: 'ok', ...nothing, latest: [film] });
+  const turnTo = async (i) => { // the page slides in real time, whatever the page's clock says
+    await page.locator('#dots .dot').nth(i).click();
+    await expect(page.locator('#dots .dot').nth(i)).toHaveClass('dot on');
+  };
+  const cfg = config([{ id: 'c', type: 'clock', x: 0, y: 0, w: 6, h: 4, options: {} }]);
+  cfg.pages.push({ id: 'two', title: 'Two', widgets: widget() });
+  await open(page, cfg);
+  await page.clock.runFor(30_000);
+  expect(await asked(page)).toBe(0); // mounted on the neighbouring page
+  await turnTo(1);
+  await page.clock.runFor(3000);
+  expect(await asked(page)).toBe(1);
+  await expect(page.locator('.jf-tile')).toHaveCount(1);
+  await turnTo(0);
+  await page.clock.runFor(30_000);
+  expect(await asked(page)).toBe(1);
+});
+
+test('the server is not asked for a Smart Stack card that is not showing', async ({ page }) => {
+  await page.clock.install();
+  await answer(page, { state: 'ok', ...nothing, latest: [film] });
+  const stack = (first, second) => config([{ id: 's', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { interval: 0, widgets: [first, second] } }]);
+  const clock = { id: 'c', type: 'clock', enabled: true, options: {} }, jf = { id: 'j', type: 'jellyfin', enabled: true, options: {} };
+  await open(page, stack(clock, jf));
+  await expect(page.locator('.stack-item')).toHaveCount(2);
+  await page.clock.runFor(30_000);
+  expect(await asked(page)).toBe(0);
+  await open(page, stack(jf, clock)); // the same card in front is asked for
+  await page.clock.runFor(3000);
+  expect(await asked(page)).toBe(1);
+});
+
+test('one read at a time, however slow the answer is', async ({ page }) => {
+  await page.clock.install();
+  await answer(page, 'slow');
+  await open(page, config(widget()));
+  await page.clock.runFor(13_000);
+  expect(await asked(page)).toBe(1); // past the 10 s interval, before its own time is up
+  await page.evaluate((v) => { window.__jf = v; window.__fail(); }, { state: 'ok', ...nothing, latest: [film] });
+  await page.clock.runFor(3000);
+  expect(await asked(page)).toBe(2);
+  await expect(page.locator('.jf-tile')).toHaveCount(1);
+});
+
+test('a poster that failed is asked for again after a minute, with the same rows', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => { window.__noPosters = 1; });
+  await answer(page, { state: 'ok', ...nothing, latest: [{ ...film, poster: '61'.padStart(32, '0') }] });
+  await open(page, config(widget()));
+  const tries = () => page.evaluate(() => window.__noPosters - 1);
+  await page.clock.runFor(3000);
+  await expect(page.locator('.jf-initials')).toHaveText('AF');
+  expect(await tries()).toBe(1);
+  await page.clock.runFor(30_000);
+  expect(await tries()).toBe(1);
+  await page.clock.runFor(50_000);
+  expect(await tries()).toBe(2);
+  await expect(page.locator('.jf-tile')).toHaveCount(1);
+});
+
 test('with only Now playing and nothing on, it says so', async ({ page }) => {
   await answer(page, { state: 'ok', ...nothing });
   await open(page, config(widget({ resume: false, latest: false })));
@@ -165,6 +234,26 @@ test('settings: a changed address says the key is needed again; changing it back
   await save(page);
   expect(await saved(page)).toMatchObject({ url: 'https://other.example', apiKey: 'new1' });
   await expect(again).toBeHidden();
+});
+
+test('settings: an address or a key that cannot be used is refused on save, and stays to be corrected', async ({ page }) => {
+  await open(page, config([]), '/settings/#s/connections/jellyfin');
+  const refused = async (text) => {
+    await page.locator('#save').click();
+    await expect(page.locator('#toast')).toContainText(text);
+    await expect(page.locator('#save')).toBeEnabled();
+    expect(await saved(page)).toMatchObject({ url: server.url, apiKey: server.apiKey });
+  };
+  for (const url of ['http://8.8.8.8:8096', 'ftp://192.168.1.10', 'https://user:pw@media.example', 'https://media.example/?x=1']) {
+    await page.locator('#jellyfinUrl').fill(url);
+    await refused('The Jellyfin address must start with');
+    await expect(page.locator('#jellyfinUrl')).toHaveValue(url);
+  }
+  await page.locator('#jellyfinUrl').fill(server.url);
+  await page.locator('#jellyfinKey').fill('no"quotes');
+  await refused('letters and digits');
+  await page.locator('#jellyfinConnect').click();
+  await expect(page.locator('#jellyfinState')).toHaveText('Jellyfin refused the API key');
 });
 
 test('settings: the saved key can be removed, and typing then emptying the field keeps it removed', async ({ page }) => {

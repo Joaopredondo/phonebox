@@ -150,6 +150,19 @@ public sealed class JellyfinTests
         Assert.Null(latest[1].Progress);
     }
 
+    [Theory]
+    [InlineData(100, 2)] // the first page is full of one series: more is read, once
+    [InlineData(99, 1)]  // the server has no more than that
+    public async Task ALongSeriesAddedAtOnceDoesNotHideWhatWasAddedBefore(int episodes, int reads)
+    {
+        using var f = new Fixture();
+        f.Latest = Items(Enumerable.Range(1, episodes).Select(n => Episode(1000 + n, 100, n)).ToArray());
+        f.Override = (r, _) => Task.FromResult(r.RequestUri!.Query.Contains("StartIndex=100&") ? Json(Items(Episode(999, 100, 0), Movie(1, "A film"))) : null);
+        var latest = (await f.Monitor.Snapshot(default)).Latest;
+        Assert.Equal(reads, f.Count($"/Users/{User}/Items"));
+        Assert.Equal(reads == 2 ? [Id(1001), Id(1)] : [Id(1001)], latest.Select(i => i.Id));
+    }
+
     [Fact]
     public async Task ItOnlySendsGetRequestsWithTheKeyInTheHeader()
     {
@@ -274,6 +287,21 @@ public sealed class JellyfinTests
         Assert.Equal("image/jpeg", (await f.Monitor.Poster(Id(1), default))!.Value.Type);
         await f.Monitor.Poster(Id(1), default);
         Assert.Equal($"/media/Items/{Id(1)}/Images/Primary", Assert.Single(f.Calls).Uri.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task APosterInMemoryDoesNotWaitForTheOnesBeingFetched()
+    {
+        using var f = new Fixture();
+        f.Latest = Items(Movie(1, "A"), Movie(2, "B"), Movie(3, "C"), Movie(4, "D"));
+        await f.Monitor.Snapshot(default);
+        await f.Monitor.Poster(Id(1), default);
+        var hold = new TaskCompletionSource<HttpResponseMessage?>();
+        f.Override = (_, _) => hold.Task;
+        var slow = new[] { 2, 3, 4 }.Select(n => f.Monitor.Poster(Id(n), default)).ToArray(); // as many as are fetched at a time
+        Assert.NotNull(await f.Monitor.Poster(Id(1), default).WaitAsync(TimeSpan.FromSeconds(5)));
+        hold.SetResult(null);
+        await Task.WhenAll(slow);
     }
 
     [Theory]

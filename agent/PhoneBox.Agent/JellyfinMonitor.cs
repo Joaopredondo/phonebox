@@ -35,6 +35,8 @@ public sealed class JellyfinMonitor : IDisposable
 {
     public const string WidgetType = "jellyfin";
     internal const int MaxItems = 12, MaxPlaying = 6, MaxUsers = 200;
+    /// <summary>How many of the newest films and episodes are read to find <see cref="MaxItems"/> different titles: first a few, then more at once.</summary>
+    internal const int LatestFirst = 100, LatestMore = 400;
     /// <summary>How long an answer is shared: what is playing moves, the lists hardly do.</summary>
     internal const long PlayingMs = 8_000, ListsMs = 60_000;
     private const int MaxJson = 8 * 1024 * 1024, MaxPoster = 2 * 1024 * 1024, MaxCachedPosters = 64;
@@ -227,11 +229,20 @@ public sealed class JellyfinMonitor : IDisposable
     /// <summary>The films and episodes added last, only the newest episode of each series: a whole season added at once is one poster.</summary>
     private async Task<List<JellyfinItem>> ReadLatest(Settings s, CancellationToken ct)
     {
-        var items = await Items(s, $"Users/{s.UserId}/Items?Recursive=true&SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Episode&Limit=100", ct);
-        return items.DistinctBy(i => i.Series ?? i.Item.Id).Select(i => i.Item with { Progress = null }).Take(MaxItems).ToList();
+        var (items, count) = await Page(s, LatestPath(0, LatestFirst), ct);
+        // a long series added at once can fill the first page by itself
+        if (count >= LatestFirst && Titles(items).Count() < MaxItems) items.AddRange(await Items(s, LatestPath(LatestFirst, LatestMore), ct));
+        return Titles(items).Select(i => i.Item with { Progress = null }).Take(MaxItems).ToList();
+
+        static IEnumerable<(JellyfinItem Item, string? Series)> Titles(List<(JellyfinItem Item, string? Series)> all) => all.DistinctBy(i => i.Series ?? i.Item.Id);
+        string LatestPath(int start, int limit) =>
+            $"Users/{s.UserId}/Items?Recursive=true&SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Episode&StartIndex={start}&Limit={limit}";
     }
 
-    private async Task<List<(JellyfinItem Item, string? Series)>> Items(Settings s, string path, CancellationToken ct)
+    private async Task<List<(JellyfinItem Item, string? Series)>> Items(Settings s, string path, CancellationToken ct) => (await Page(s, path, ct)).Items;
+
+    /// <summary>The usable items of an answer, and how many it had in all.</summary>
+    private async Task<(List<(JellyfinItem Item, string? Series)> Items, int Count)> Page(Settings s, string path, CancellationToken ct)
     {
         using var doc = await Json(s, path, ct);
         if (Prop(doc.RootElement, "Items") is not { ValueKind: JsonValueKind.Array } items) throw new JellyfinException("notJellyfin");
@@ -239,7 +250,7 @@ public sealed class JellyfinMonitor : IDisposable
         foreach (var node in items.EnumerateArray())
             // "Virtual": an episode Jellyfin knows about but has no file for
             if (Str(node, "LocationType") != "Virtual" && ItemOf(node) is { } item) list.Add((item, JellyfinConfig.CleanId(Str(node, "SeriesId"))));
-        return list;
+        return (list, items.GetArrayLength());
     }
 
     private static JellyfinItem? ItemOf(JsonElement node)
@@ -271,10 +282,11 @@ public sealed class JellyfinMonitor : IDisposable
         var item = last.Value.Playing.Select(p => p.Item).Concat(last.Value.Resume).Concat(last.Value.Latest).FirstOrDefault(i => i.Poster is not null && i.Poster == id);
         if (item is null) return null;
         var key = new PosterKey(job.Settings, item.Poster!, item.Tag);
+        lock (_posterLock) if (_posters.TryGetValue(key, out var ready)) return ready; // one in memory doesn't wait for the server
         await _posterGate.WaitAsync(ct);
         try
         {
-            lock (_posterLock) if (_posters.TryGetValue(key, out var kept)) return kept;
+            lock (_posterLock) if (_posters.TryGetValue(key, out var kept)) return kept; // another phone fetched it meanwhile
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(_limit);
             var (data, type) = await Send(job.Settings, $"Items/{item.Poster}/Images/Primary?maxHeight=360&quality=85&tag={item.Tag}", MaxPoster, limit.Token);
