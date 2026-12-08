@@ -205,11 +205,12 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   scan and forgets what was read.
 - **Hermes sessions** (off by default; **Settings › General › Hermes sessions**): while enabled, the agent opens Hermes
   Agent's SQLite store read-only (`$HERMES_HOME/state.db`; `%LOCALAPPDATA%\hermes` on Windows when it exists, `~/.hermes`
-  otherwise, plus one store per named profile), never writes, migrates or checkpoints it, and queries only the session row
-  and its token counters plus whether an admission for that session is queued or started. Messages, system prompts, tool
-  payloads and the store's search index are never selected; titles are selected only while **Show Hermes session titles
-  on the phone** is also on. Scheduled, delegated and machine-written chats, archived sessions and subagent children are
-  skipped. Turning the setting off stops the read. The phone drops those rows when it applies the next work update.
+  otherwise, plus one store per named profile), never writes, migrates or checkpoints it, and queries only the session's
+  id, folder, model, token counters and times plus whether an admission for that session is queued or started. The id is
+  sent to the phone too: it is how the panel keeps each row apart. Messages, system prompts, tool payloads and the store's
+  search index are never selected; titles are selected only while **Show Hermes session titles on the phone** is also on.
+  Scheduled, delegated and machine-written chats, archived sessions and subagent children are skipped. Turning the
+  setting off stops the read. The phone drops those rows when it applies the next work update.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

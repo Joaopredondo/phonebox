@@ -882,9 +882,10 @@ from its SQLite store, `$HERMES_HOME/state.db` (`%LOCALAPPDATA%\hermes` on Windo
 otherwise, plus one store per named profile), opened read-only and only while the switch is on. A session reads as
 working while it has an admission still queued or started, and as idle otherwise; Hermes keeps no approval state in
 that store, so there is no Allow / Deny card. Only the session's id, folder, model, token counters, times and
-whether it is running are kept — messages, system prompts, tool payloads and titles (unless **Show Hermes session
-titles on the phone** is also on) are never selected or sent. Scheduled, delegated and machine-written chats (cron,
-kanban, subagent, webhook, push, tool and one-shot sources), archived sessions and subagent children are left out.
+whether it is running are read and sent to the phone — the id is what the panel keeps each row apart by — while
+messages, system prompts, tool payloads and titles (unless **Show Hermes session titles on the phone** is also on)
+are never selected or sent. Scheduled, delegated and machine-written chats (cron, kanban, subagent, webhook, push,
+tool and one-shot sources), archived sessions and subagent children are left out.
 
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in
@@ -1077,9 +1078,9 @@ disconnected and come back, or the receiver has been plugged in again.
   never prompts, replies or tool arguments. Gentle Shell sessions (opt-in in **Settings › General › Gentle Shell
   sessions**) come from the same kind of files under `~/.gentle-shell/agent/sessions`, read by the same reader and
   listed separately. Hermes sessions (opt-in in **Settings › General › Hermes sessions**) come from Hermes Agent's
-  SQLite store (`$HERMES_HOME/state.db`, `%LOCALAPPDATA%\hermes` on Windows), opened read-only: only the folder, model,
-  token counters, times and whether an admission is queued or started are kept, never messages, system prompts, tool
-  payloads or titles (unless titles are shared).
+  SQLite store (`$HERMES_HOME/state.db`, `%LOCALAPPDATA%\hermes` on Windows), opened read-only: only the session id,
+  folder, model, token counters, times and whether an admission is queued or started are read and sent to the phone (the
+  id keeps each row apart there), never messages, system prompts, tool payloads or titles (unless titles are shared).
 - **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
   and **Also watch Cursor in WSL** (Settings › General › Cursor sessions) read the same files in the running distros'
   default users' homes, through `\\wsl.localhost\<distro>`, like OpenCode in WSL: only distros that are already

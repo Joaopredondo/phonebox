@@ -79,13 +79,18 @@
     <InternalsVisibleTo Include="PhoneBox.Agent.Tests" />
   </ItemGroup>
 
+  <!-- Every released agent is a single file: the native libraries it needs (SQLite's e_sqlite3, macOS' pasteboard shim)
+       travel inside the exe and are extracted to the bundle's temp folder at startup. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <MacPasteboardSource>$(MSBuildProjectDirectory)/Unix/MacPasteboard.m</MacPasteboardSource>
     <MacMediaSource>$(MSBuildProjectDirectory)/Unix/MacMedia.m</MacMediaSource>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">-arch arm64</MacPasteboardArch>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">-arch x86_64</MacPasteboardArch>
     <MacMediaEnabled Condition="'$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">true</MacMediaEnabled>
-    <IncludeNativeLibrariesForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <Target Name="BuildMacPasteboard" Inputs="$(MacPasteboardSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib"
@@ -128,6 +133,17 @@
           Condition="'$(PublishSingleFile)' == 'true' and '$(MacMediaEnabled)' == 'true'">
     <ItemGroup>
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish->WithMetadataValue('RelativePath', 'libPhoneBoxMedia.dylib'))"
+                             AssetType="native" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Microsoft.Data.Sqlite brings SQLite as a native library (e_sqlite3.dll / .dylib / .so). Bundle it like the
+       pasteboard shim: a loose native DLL next to PhoneBoxAgent.exe makes tools/make-windows-installer.ps1 stop, and
+       packaging\windows\PhoneBox.iss installs only the exe and the notices. -->
+  <Target Name="ClassifySqliteForBundle" BeforeTargets="_ComputeFilesToBundle"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish->WithMetadataValue('Filename', 'e_sqlite3'))"
                              AssetType="native" />
     </ItemGroup>
   </Target>
