@@ -10,8 +10,9 @@ import { canKillAnywhere, dialEl, every } from './helpers.js';
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a swipe
 // on the pager would: not one that starts on something that keeps sideways moves for itself (touch-action, as for the
-// pager, #487, or a box that scrolls sideways), and not one whose touchmove or touchend the page cancelled
-// (preventDefault). The swipe is measured on the screen: the frame's own coordinates move with it when the swipe
+// pager, #487, a form control or editable text, or a box that scrolls sideways), and not one whose touchstart, touchmove
+// or touchend the page cancelled (preventDefault): that is read once the event has reached all of the page's own
+// listeners, those it adds to window after the prelude's included. The swipe is measured on the screen: the frame's own coordinates move with it when the swipe
 // drags the pager along.
 // A dragged slider calls run(id, value) for every move. The prelude sends one value per key at most every VALUE_GAP ms,
 // always the newest, and the last one when the moves stop, so the key ends where the slider did. The agent itself
@@ -31,13 +32,15 @@ q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'r
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')}};
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
-var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){var cs=getComputedStyle(n),ta=cs.touchAction;
-if(ta!=='auto'&&ta!=='manipulation'&&!/pan-(x|left|right)/.test(ta))return true;if(/auto|scroll/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth)return true}return false};
-addEventListener('touchstart',function(e){sw=e.touches.length===1&&!keeps(e.target)?{x:e.touches[0].screenX,y:e.touches[0].screenY,t:Date.now()}:null},{passive:true});
-addEventListener('touchmove',function(e){if(e.defaultPrevented||e.touches.length!==1)sw=null},{passive:true});
+var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.matches('input,textarea,select,[contenteditable]'))return true;var cs=getComputedStyle(n),ta=cs.touchAction;
+if(ta!=='auto'&&ta!=='manipulation'&&!/pan-(x|left|right)/.test(ta))return true;if(/auto|scroll/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth)return true}return false},
+after=function(e,f){setTimeout(function(){f(e.defaultPrevented)},0)};
+addEventListener('touchstart',function(e){var s=sw=e.touches.length===1&&!keeps(e.target)?{x:e.touches[0].screenX,y:e.touches[0].screenY,t:Date.now()}:null;
+after(e,function(no){if(no&&s)s.no=1})},{passive:true});
+addEventListener('touchmove',function(e){var s=sw;if(e.touches.length!==1)sw=null;after(e,function(no){if(no&&s)s.no=1})},{passive:true});
 addEventListener('touchcancel',function(){sw=null},{passive:true});
-addEventListener('touchend',function(e){var s=sw;sw=null;if(!s||e.defaultPrevented||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
-if(Date.now()-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})},{passive:true});
+addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
+after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{passive:true});
 addEventListener('pagehide',function(){for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
 addEventListener('message',function(e){var m=e.data;if(!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];

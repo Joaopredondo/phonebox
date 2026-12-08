@@ -6,7 +6,8 @@ test.use({ hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    const html = '<div style="height:50%">free</div><div id="keep" style="height:50%;touch-action:pan-y">own swipes</div>';
+    const html = '<div style="height:40%">free</div><div style="height:30%;touch-action:pan-y">own swipes</div>'
+      + '<input type="range" style="width:100%;height:30%;margin:0">';
     const config = JSON.stringify({
       night: { enabled: false }, rules: [], shortcuts: [],
       pages: [
@@ -41,23 +42,39 @@ async function swipe(page, id, fy, dx) {
 }
 
 test('a swipe inside the frame turns the page both ways', async ({ page }) => {
-  await swipe(page, 'one', 0.25, -200);
+  await swipe(page, 'one', 0.2, -200);
   await expect.poll(() => curPage(page)).toBe(1);
-  await swipe(page, 'two', 0.25, 200);
+  await swipe(page, 'two', 0.2, 200);
   await expect.poll(() => curPage(page)).toBe(0);
 });
 
 test('a swipe right inside the frame on the first page wraps to the last page', async ({ page }) => {
-  await swipe(page, 'one', 0.25, 200);
+  await swipe(page, 'one', 0.2, 200);
   await expect.poll(() => curPage(page)).toBe(2);
 });
 
-test('a swipe on a part that keeps sideways moves, or a short move, does not turn the page', async ({ page }) => {
-  await swipe(page, 'one', 0.75, -200);
+const frameOf = async (page, id) => (await page.locator(`[data-id="${id}"] iframe.html-frame`).elementHandle()).contentFrame();
+
+test('a swipe on a part that keeps sideways moves, a slider or a short move does not turn the page', async ({ page }) => {
+  await swipe(page, 'one', 0.55, -200);
+  await page.waitForTimeout(400);
+  expect(await curPage(page)).toBe(0);
+  await swipe(page, 'one', 0.85, -200);
   await page.waitForTimeout(400);
   expect(await curPage(page)).toBe(0);
   // a few pixels is a tap, not a swipe
-  await swipe(page, 'one', 0.25, -20);
+  await swipe(page, 'one', 0.2, -20);
   await page.waitForTimeout(400);
   expect(await curPage(page)).toBe(0);
 });
+
+// (a touchend is not cancelable once the swipe has started to move the pager, so it is not tried here)
+for (const type of ['touchstart', 'touchmove']) {
+  test(`a swipe whose ${type} the page cancels in a window listener of its own does not turn the page`, async ({ page }) => {
+    // added after the prelude's own listeners, so it runs after them
+    await (await frameOf(page, 'one')).evaluate((t) => addEventListener(t, (e) => e.preventDefault(), { passive: false }), type);
+    await swipe(page, 'one', 0.2, -200);
+    await page.waitForTimeout(400);
+    expect(await curPage(page)).toBe(0);
+  });
+}
