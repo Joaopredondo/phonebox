@@ -38,6 +38,7 @@ public sealed class AgentConfig
     /// or the OS supply the GPU readings: on some drivers its queries make the screens go black for a moment (#716).
     /// </summary>
     public bool NvidiaSmi { get; set; } = true;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
     public string? MediaArtworkOrigin { get; set; }
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();

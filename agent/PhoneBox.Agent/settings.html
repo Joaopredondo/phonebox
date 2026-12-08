@@ -5826,10 +5826,10 @@ async function loadInfo() {
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
     refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
-    // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
-    // pane: open the first one its area does have, once, instead of on every refresh of this loop
+    // Platform detection can hide the open card or make the requested card available.
     const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
-    if (shown && (shown.hidden || shown.style.display === 'none')) route();
+    if (shown && (shown.hidden || shown.style.display === 'none'
+      || (osName !== osBefore && shown.dataset.slug !== currentRoute().slug))) route();
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);

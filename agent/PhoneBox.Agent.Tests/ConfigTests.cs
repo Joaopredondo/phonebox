@@ -56,6 +56,14 @@ public class ConfigTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void InvalidArtworkOriginDoesNotDiscardOtherSettings()
+    {
+        var config = Load("""{"mediaArtworkOrigin":false,"nvidiaSmi":false}""");
+        Assert.Null(config.MediaArtworkOrigin);
+        Assert.False(config.NvidiaSmi);
+    }
+
     [Theory]
     [InlineData("{}", 8085)]
     [InlineData("""{"libreHardwareMonitorPort": 18085}""", 18085)]

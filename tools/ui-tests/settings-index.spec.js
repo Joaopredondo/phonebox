@@ -252,6 +252,14 @@ test('the trusted artwork server setting is offered on Linux', async ({ page }) 
   await expect(row).toBeHidden();
 });
 
+test('a direct artwork settings link opens after Linux is detected', async ({ page }) => {
+  await page.goto('/settings/#s/data/mediaArtwork');
+  await expect(card(page, 'weather')).toBeVisible();
+  await openOn(page, 'linux', '#s/data/mediaArtwork');
+  await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
+  await expect(card(page, 'weather')).toBeHidden();
+});
+
 test('a card this system does not have keeps no row, and its link opens one that is here', async ({ page }) => {
   // loadInfo() hides the cards that only exist on one system: the phone mic and the Corsair reader are Windows only
   await openOn(page, 'linux', '#s/device/display');
