@@ -757,6 +757,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="feedImport" style="margin-left:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
       </div>
 
+      <div class="card" data-area="data" id="mediaArtworkCard" hidden>
+        <h3 data-i18n="s.mediaArt.title">Now playing artwork</h3>
+        <div class="field">
+          <label for="mediaArtworkOrigin" data-i18n="s.mediaArt.origin">Trusted artwork server</label>
+          <input id="mediaArtworkOrigin" type="url" data-bind="mediaArtworkOrigin" placeholder="http://localhost:8096" aria-describedby="mediaArtworkHint" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="hint" id="mediaArtworkHint" data-i18n="s.mediaArt.hint">Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.</p>
+      </div>
+
       <div class="card" data-area="data">
         <h3 data-i18n="s.camera.title">Cameras</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.camera.hint">IP cameras for the Camera widget: a name and the camera’s RTSP address (rtsp://user:password@address:554/…, from its manual or app). This computer pulls a camera with ffmpeg only while a Camera widget shows it, and sends the phone a few pictures a second (set next to each camera). The addresses stay on this computer, but while a camera runs they are visible in its process list.</p>
@@ -5804,6 +5813,7 @@ async function loadInfo() {
     osName = i.os || 'windows';
     if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     $('lhmHelp').hidden = osName !== 'windows';
+    $('mediaArtworkCard').hidden = osName !== 'linux';
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
     const lhmKey = lhm === 'connected' ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';
@@ -5949,6 +5959,7 @@ function save() {
 }
 async function doSave() {
   if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
+  if (!$('mediaArtworkCard').hidden && !$('mediaArtworkOrigin').reportValidity()) return false;
   // a subscription row the agent would drop is not saved: it is marked, and the page says so instead of reloading without it
   const badRow = $('mqttSubs').querySelector('input[aria-invalid="true"]');
   if (badRow) { toast(t('s.mqtt.subBad'), true); badRow.reportValidity(); return false; }

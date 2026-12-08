@@ -13,7 +13,7 @@ test('the index groups every general setting under its area', async ({ page }) =
   await expect(page.locator('#nav .idx-title')).toHaveText([
     'Layout', 'Widgets & data', 'Connections', 'Device', 'AI agents', 'System',
   ]);
-  await expect(generalCards(page)).toHaveCount(41);
+  await expect(generalCards(page)).toHaveCount(42);
   // One row per card in the DOM, and each row sits in the area its card declares.
   await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
@@ -242,6 +242,16 @@ async function openOn(page, os, hash) {
     await loadInfo();
   }, os);
 }
+test('the trusted artwork server setting is offered on Linux', async ({ page }) => {
+  const row = page.locator('#nav a[data-slug="mediaArtwork"]');
+  await openOn(page, 'linux', '#s/layout');
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
+  await openOn(page, 'macos', '#s/layout');
+  await expect(row).toBeHidden();
+});
+
 test('a card this system does not have keeps no row, and its link opens one that is here', async ({ page }) => {
   // loadInfo() hides the cards that only exist on one system: the phone mic and the Corsair reader are Windows only
   await openOn(page, 'linux', '#s/device/display');

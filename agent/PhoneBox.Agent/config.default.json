@@ -10,6 +10,8 @@
   "libreHardwareMonitorPort": 8085,
   // Read NVIDIA cards with nvidia-smi (false: never start it; LibreHardwareMonitor or the OS read the GPU instead)
   "nvidiaSmi": true,
+  // Linux Now Playing: optionally trust one HTTP(S) origin for local album art
+  "mediaArtworkOrigin": null,
   // Path to adb.exe (null = searched in PATH, the Android SDK and winget locations)
   "adbPath": null,
 

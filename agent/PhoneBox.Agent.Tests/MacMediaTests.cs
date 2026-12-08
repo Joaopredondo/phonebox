@@ -310,7 +310,8 @@ public sealed class MacMediaTests
         {
             var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null }; // not the Spotify that may be playing here
             var loadArt = typeof(MediaMonitor).GetMethod("LoadArt", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            async Task<AlbumArt?> InvokeLoadArt(string url) => await (Task<AlbumArt?>)loadArt.Invoke(monitor, [url])!;
+            async Task<AlbumArt?> InvokeLoadArt(string url, bool trusted = false) =>
+                await (Task<AlbumArt?>)loadArt.Invoke(monitor, [url, trusted])!;
 
             var validPng = Path.Combine(dir, "cover.png");
             File.WriteAllBytes(validPng, [0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
@@ -355,7 +356,24 @@ public sealed class MacMediaTests
             Assert.Null(await InvokeLoadArt(new Uri(disguisedPng).AbsoluteUri));
 
             // nothing accepts on the listener, so a connection that got through stays queued for Pending() to see
-            Assert.Null(await InvokeLoadArt($"http://127.0.0.1:{port}/art.png").WaitAsync(TimeSpan.FromSeconds(10)));
+            var url = $"http://127.0.0.1:{port}/art.png";
+            Assert.Null(await InvokeLoadArt(url).WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.False(loopback.Pending());
+
+            async Task<AlbumArt?> LoadTrustedArt(string response)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var download = InvokeLoadArt(url, trusted: true);
+                using var client = await loopback.AcceptTcpClientAsync(timeout.Token);
+                var stream = client.GetStream();
+                await stream.ReadAsync(new byte[4096], timeout.Token);
+                await stream.WriteAsync(Encoding.Latin1.GetBytes(response), timeout.Token);
+                return await download;
+            }
+
+            var trusted = await LoadTrustedArt("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 4\r\n\r\n\u0089PNG");
+            Assert.Equal("image/png", trusted?.Mime);
+            Assert.Null(await LoadTrustedArt("HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n"));
             Assert.False(loopback.Pending());
 
             var t0 = DateTimeOffset.UtcNow;
