@@ -1986,6 +1986,31 @@ button.tb-row { cursor: pointer; }
 .ws-down .ws-detail { color: var(--err); font-weight: 600; }
 .w-websites.ws-alert .w-sub { color: var(--err); font-weight: 600; }
 @container (max-height: 90px) { .w-websites .ws-list { gap: 2px; } .w-websites .ws-up .ws-detail { display: none; } .w-websites .ws-down .ws-detail { max-width: 100%; font-size: 10px; } }
+/* Jellyfin: rows for what is playing, posters for the two lists, one scroll for all of it */
+.w-jellyfin { padding: 9px 12px; }
+.jf-body { height: 100%; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.jf-body::-webkit-scrollbar { display: none; }
+.jf-section { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.jf-note { flex: 1 0 auto; }
+.jf-playing { display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.jf-now { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.jf-now .jf-poster { flex: none; width: 46px; }
+.jf-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.jf-title { font-size: 14px; font-weight: 600; }
+.jf-title, .jf-sub, .jf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jf-name { font-size: 11px; line-height: 1.2; }
+.jf-sub { font-size: 10px; line-height: 1.25; color: var(--muted); }
+.jf-sub:empty { display: none; }
+.jf-now .jf-sub { font-size: 11px; }
+.jf-time { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(clamp(54px, 20cqh, 96px), 1fr)); }
+.jf-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jf-poster { position: relative; width: 100%; aspect-ratio: 2 / 3; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--card-hi); border: 1px solid var(--line); }
+.jf-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.jf-initials { font-size: 15px; font-weight: 800; color: var(--dim); }
+.jf-bar { flex: 1; min-width: 0; height: 4px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.jf-bar i { display: block; height: 100%; background: var(--cpu); }
+.jf-poster .jf-bar { position: absolute; z-index: 1; inset: auto 0 0 0; border-radius: 0; background: rgba(0, 0, 0, .6); }
 
 /* ---------- hacker news, exchange rates, crypto ---------- */
 .w-hackernews { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }

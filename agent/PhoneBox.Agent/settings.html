@@ -74,7 +74,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -912,6 +912,20 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="websitesAdd" data-i18n="s.websites.add">＋ Add a site</button>
       </div>
 
+      <div class="card" data-status="jellyfin.enabled" data-area="connections" id="jellyfinCard">
+        <h3 data-i18n="s.jellyfin.title">Jellyfin</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jellyfin.enabled" aria-labelledby="jellyfinEnabledLabel"><span></span></label> <span id="jellyfinEnabledLabel" data-i18n="s.jellyfin.enable">Read a Jellyfin server (for the Jellyfin widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jellyfin.hint">Read-only. Make an API key in Jellyfin › Dashboard › API Keys. The address and the key stay on this computer and never reach the phone, and this page never shows the key again. The server is asked only while an enabled page shows the widget. Use https, or http for a server on your local network. See docs/JELLYFIN.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jellyfinUrl" data-i18n="s.jellyfin.url">Server address</label><input id="jellyfinUrl" type="text" maxlength="2048" spellcheck="false" autocomplete="off" placeholder="http://192.168.1.10:8096"></div>
+          <div class="field"><label for="jellyfinKey" data-i18n="s.octoprint.key">API key</label><input id="jellyfinKey" type="password" maxlength="128" autocomplete="new-password" spellcheck="false">
+            <span class="hint" id="jellyfinKeyAgain" data-i18n="s.jellyfin.keyAgain" hidden>The address changed: enter the API key for this server.</span>
+            <button class="btn sm" id="jellyfinKeyRemove" data-i18n="s.klipper.removeKey" hidden>Remove the saved key</button></div>
+        </div>
+        <div class="row" style="margin-bottom:12px"><button class="btn sm" id="jellyfinConnect" data-i18n="s.jellyfin.connect">Connect and load the users</button><span class="hint" id="jellyfinState" role="status"></span></div>
+        <div class="field" style="max-width:420px"><label for="jellyfinUser" data-i18n="s.jellyfin.user">User for Continue watching and Latest additions</label><select id="jellyfinUser"></select></div>
+      </div>
+
       <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
@@ -1405,6 +1419,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
@@ -3932,6 +3947,60 @@ async function renderWebsitesState() {
   } catch (_) {}
 }
 setInterval(renderWebsitesState, 3000);
+// Jellyfin: the key is write-only like the Slack token ("apiKeySet" instead) and the agent keeps it only for the address it
+// was saved for, so the page says when a changed address needs its own. The users are fetched only on request.
+let jellyfinSavedUrl = '';
+let jellyfinUsers = [], jellyfinFor = ''; // the last list, and the address and key it was loaded with (compared in memory only)
+let jellyfinSeq = 0;                      // the newest request: an older answer is dropped
+const jellyfinConnection = () => JSON.stringify([cfg.jellyfin.url, cfg.jellyfin.apiKey]);
+const jellyfinAddress = (u) => { try { const x = new URL(String(u).trim()); return JSON.stringify([x.origin, x.pathname.replace(/\/+$/, '')]); } catch (_) { return String(u ?? '').trim(); } };
+const jellyfinError = (kind) => t(['config', 'noKey'].includes(kind) ? 's.jellyfin.err.' + kind : 'w.jellyfin.err.'
+  + (['auth', 'notJellyfin', 'notLocal', 'redirect', 'tls'].includes(kind) ? kind : ['dns', 'refused', 'timeout', 'server'].includes(kind) ? 'network' : 'other'));
+function renderJellyfin() {
+  const j = cfg.jellyfin, moved = jellyfinAddress(j.url) !== jellyfinAddress(jellyfinSavedUrl);
+  const kept = !!j.apiKeySet && j.apiKey !== '';
+  if ($('jellyfinUrl').value.trim() !== (j.url ?? '')) $('jellyfinUrl').value = j.url ?? '';
+  if ($('jellyfinKey').value.trim() !== (j.apiKey ?? '')) $('jellyfinKey').value = j.apiKey ?? '';
+  $('jellyfinKey').placeholder = kept && !moved ? '••••••••' : '';
+  $('jellyfinKeyAgain').hidden = !(kept && moved && !j.apiKey);
+  $('jellyfinKeyRemove').hidden = !kept || moved;
+  if (jellyfinFor !== jellyfinConnection()) { jellyfinUsers = []; jellyfinFor = ''; $('jellyfinState').textContent = ''; }
+  const users = jellyfinUsers.length || !j.userId ? jellyfinUsers : [{ id: j.userId, name: j.userName || j.userId }];
+  $('jellyfinUser').replaceChildren(h('option', { value: '' }, t('s.jellyfin.choose')), ...users.map((u) => h('option', { value: u.id }, u.name)));
+  $('jellyfinUser').value = j.userId || '';
+}
+const jellyfinPick = (u) => { cfg.jellyfin.userId = u?.id ?? null; cfg.jellyfin.userName = u?.name ?? null; };
+$('jellyfinUrl').oninput = () => { cfg.jellyfin.url = $('jellyfinUrl').value.trim() || null; jellyfinSeq++; renderJellyfin(); changed(); };
+$('jellyfinKey').oninput = () => {
+  const j = cfg.jellyfin, typed = $('jellyfinKey').value.trim();
+  if (typed) j.apiKey = typed;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (j.apiKeySet && j.removing) j.apiKey = '';
+  else delete j.apiKey;
+  jellyfinSeq++; renderJellyfin(); changed();
+};
+$('jellyfinKeyRemove').onclick = () => { markRemoving(cfg.jellyfin); cfg.jellyfin.apiKey = ''; renderJellyfin(); changed(); };
+$('jellyfinUser').onchange = () => { const o = $('jellyfinUser').selectedOptions[0]; jellyfinPick(o?.value ? { id: o.value, name: o.textContent } : null); changed(); };
+$('jellyfinConnect').onclick = async () => {
+  const conn = jellyfinConnection(), seq = ++jellyfinSeq;
+  $('jellyfinState').textContent = t('panel.connecting');
+  let r;
+  try {
+    const { url, apiKey } = cfg.jellyfin; // a typed key goes along; otherwise the agent uses the stored one for this address
+    r = await (await fetch('/api/jellyfin/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, apiKey }) })).json();
+  } catch (_) { r = { ok: false, errorKind: 'other' }; }
+  if (seq !== jellyfinSeq || conn !== jellyfinConnection()) return; // the address or key changed while it was out
+  if (r.ok) {
+    jellyfinUsers = r.users;
+    jellyfinFor = conn;
+    // a user this server doesn't have can't be read; with one user there is nothing to choose
+    const before = cfg.jellyfin.userId || null;
+    jellyfinPick(r.users.find((u) => u.id === before) || (r.users.length === 1 ? r.users[0] : null));
+    renderJellyfin();
+    changed();
+  }
+  $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
+};
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
 // the access code goes on the next Test, to that certificate only
@@ -5781,6 +5850,7 @@ function bindForm() {
   renderBambu();
   renderOctoPrint();
   renderWebsites();
+  renderJellyfin();
   renderSlack();
   renderTrello();
   renderOllamaKey();
@@ -5957,6 +6027,7 @@ function fillDefaults() {
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
+  cfg.jellyfin ??= { enabled: false };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
@@ -5979,6 +6050,7 @@ async function load({ keepView = false } = {}) {
   else localizeCatalog();
   forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
   forgetPagePics(); // and so may a page's own picture
+  jellyfinSavedUrl = cfg.jellyfin.url || ''; // the address the saved key belongs to
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
