@@ -1,75 +1,75 @@
 // Smart Stack: a card shown only while it asks for attention (#1491). Uses the deep merge from locale-zz-night.js.
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
-    "catalog": {"Only when it asks for attention":"Only when it asks for attention","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Only when it asks for attention","Shown only while its page asks with phonebox.attention(true).":"Shown only while its page asks with phonebox.attention(true)."}
   },
   "tr": {
-    "catalog": {"Only when it asks for attention":"Yalnızca dikkat istediğinde","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Yığın, sayfası phonebox.attention(true) çağırana kadar bu kartı atlar, ardından phonebox.attention(false) çağrılana kadar gösterir."}
+    "catalog": {"Only when it asks for attention":"Yalnızca dikkat istediğinde","Shown only while its page asks with phonebox.attention(true).":"Yalnızca sayfası phonebox.attention(true) ile istediği sürece gösterilir."}
   },
   "de": {
-    "catalog": {"Only when it asks for attention":"Nur wenn sie Aufmerksamkeit anfordert","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Der Stapel überspringt diese Karte, bis ihre Seite phonebox.attention(true) aufruft, und zeigt sie dann bis phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Nur wenn sie Aufmerksamkeit anfordert","Shown only while its page asks with phonebox.attention(true).":"Wird nur gezeigt, solange ihre Seite mit phonebox.attention(true) darum bittet."}
   },
   "fr": {
-    "catalog": {"Only when it asks for attention":"Seulement quand elle demande l'attention","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"La pile ignore cette carte jusqu'à ce que sa page appelle phonebox.attention(true), puis l'affiche jusqu'à phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Seulement quand elle demande l'attention","Shown only while its page asks with phonebox.attention(true).":"Affichée seulement tant que sa page le demande avec phonebox.attention(true)."}
   },
   "es": {
-    "catalog": {"Only when it asks for attention":"Solo cuando pide atención","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"La pila omite esta tarjeta hasta que su página llama a phonebox.attention(true) y luego la muestra hasta phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Solo cuando pide atención","Shown only while its page asks with phonebox.attention(true).":"Solo se muestra mientras su página lo pide con phonebox.attention(true)."}
   },
   "it": {
-    "catalog": {"Only when it asks for attention":"Solo quando chiede attenzione","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Lo stack salta questa scheda finché la sua pagina non chiama phonebox.attention(true), poi la mostra fino a phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Solo quando chiede attenzione","Shown only while its page asks with phonebox.attention(true).":"Mostrata solo mentre la sua pagina lo chiede con phonebox.attention(true)."}
   },
   "pt": {
-    "catalog": {"Only when it asks for attention":"Só quando pede atenção","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"A pilha ignora este cartão até a sua página chamar phonebox.attention(true) e depois mostra-o até phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Só quando pede atenção","Shown only while its page asks with phonebox.attention(true).":"Só é mostrado enquanto a sua página o pede com phonebox.attention(true)."}
   },
   "pt-BR": {
-    "catalog": {"Only when it asks for attention":"Só quando pede atenção","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"A pilha pula este cartão até a página dele chamar phonebox.attention(true) e depois o mostra até phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Só quando pede atenção","Shown only while its page asks with phonebox.attention(true).":"Só aparece enquanto a página dele pede com phonebox.attention(true)."}
   },
   "ro": {
-    "catalog": {"Only when it asks for attention":"Doar când cere atenție","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Stiva sare peste acest card până când pagina lui apelează phonebox.attention(true), apoi îl arată până la phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Doar când cere atenție","Shown only while its page asks with phonebox.attention(true).":"Se afișează doar cât timp pagina lui cere asta cu phonebox.attention(true)."}
   },
   "nl": {
-    "catalog": {"Only when it asks for attention":"Alleen als hij om aandacht vraagt","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"De stapel slaat deze kaart over tot de pagina phonebox.attention(true) aanroept en toont hem daarna tot phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Alleen als hij om aandacht vraagt","Shown only while its page asks with phonebox.attention(true).":"Alleen zichtbaar zolang de pagina erom vraagt met phonebox.attention(true)."}
   },
   "pl": {
-    "catalog": {"Only when it asks for attention":"Tylko gdy prosi o uwagę","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Stos pomija tę kartę, dopóki jej strona nie wywoła phonebox.attention(true), a potem pokazuje ją do phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Tylko gdy prosi o uwagę","Shown only while its page asks with phonebox.attention(true).":"Widoczna tylko wtedy, gdy jej strona o to prosi przez phonebox.attention(true)."}
   },
   "ru": {
-    "catalog": {"Only when it asks for attention":"Только когда просит внимания","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Стопка пропускает эту карточку, пока её страница не вызовет phonebox.attention(true), затем показывает её до phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Только когда просит внимания","Shown only while its page asks with phonebox.attention(true).":"Показывается, только пока её страница просит об этом через phonebox.attention(true)."}
   },
   "el": {
-    "catalog": {"Only when it asks for attention":"Μόνο όταν ζητά προσοχή","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Η στοίβα παραλείπει αυτή την κάρτα μέχρι η σελίδα της να καλέσει phonebox.attention(true) και μετά τη δείχνει έως το phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Μόνο όταν ζητά προσοχή","Shown only while its page asks with phonebox.attention(true).":"Εμφανίζεται μόνο όσο η σελίδα της το ζητά με phonebox.attention(true)."}
   },
   "vi": {
-    "catalog": {"Only when it asks for attention":"Chỉ khi thẻ cần chú ý","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Ngăn xếp bỏ qua thẻ này cho đến khi trang của nó gọi phonebox.attention(true), rồi hiển thị đến khi gọi phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Chỉ khi thẻ cần chú ý","Shown only while its page asks with phonebox.attention(true).":"Chỉ hiển thị khi trang của thẻ yêu cầu bằng phonebox.attention(true)."}
   },
   "zh": {
-    "catalog": {"Only when it asks for attention":"仅在请求关注时","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"在其页面调用 phonebox.attention(true) 之前，堆叠会跳过此卡片；之后一直显示，直到调用 phonebox.attention(false)。"}
+    "catalog": {"Only when it asks for attention":"仅在请求关注时","Shown only while its page asks with phonebox.attention(true).":"仅在其页面通过 phonebox.attention(true) 请求时显示。"}
   },
   "ja": {
-    "catalog": {"Only when it asks for attention":"注目を求めたときだけ","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"ページが phonebox.attention(true) を呼ぶまでスタックはこのカードを飛ばし、その後 phonebox.attention(false) まで表示します。"}
+    "catalog": {"Only when it asks for attention":"注目を求めたときだけ","Shown only while its page asks with phonebox.attention(true).":"ページが phonebox.attention(true) で求めている間だけ表示されます。"}
   },
   "ko": {
-    "catalog": {"Only when it asks for attention":"주의를 요청할 때만","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"페이지가 phonebox.attention(true)를 호출할 때까지 스택은 이 카드를 건너뛰고, 그 뒤 phonebox.attention(false)까지 표시합니다."}
+    "catalog": {"Only when it asks for attention":"주의를 요청할 때만","Shown only while its page asks with phonebox.attention(true).":"페이지가 phonebox.attention(true)로 요청하는 동안에만 표시됩니다."}
   },
   "id": {
-    "catalog": {"Only when it asks for attention":"Hanya saat meminta perhatian","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Tumpukan melewati kartu ini sampai halamannya memanggil phonebox.attention(true), lalu menampilkannya sampai phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Hanya saat meminta perhatian","Shown only while its page asks with phonebox.attention(true).":"Hanya ditampilkan selama halamannya memintanya dengan phonebox.attention(true)."}
   },
   "th": {
-    "catalog": {"Only when it asks for attention":"เฉพาะเมื่อขอความสนใจ","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"สแต็กจะข้ามการ์ดนี้จนกว่าหน้าของการ์ดจะเรียก phonebox.attention(true) แล้วจะแสดงไว้จนถึง phonebox.attention(false)"}
+    "catalog": {"Only when it asks for attention":"เฉพาะเมื่อขอความสนใจ","Shown only while its page asks with phonebox.attention(true).":"แสดงเฉพาะขณะที่หน้าของการ์ดขอด้วย phonebox.attention(true)"}
   },
   "uk": {
-    "catalog": {"Only when it asks for attention":"Лише коли просить уваги","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Стос пропускає цю картку, доки її сторінка не викличе phonebox.attention(true), а потім показує її до phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Лише коли просить уваги","Shown only while its page asks with phonebox.attention(true).":"Показується, лише поки її сторінка просить про це через phonebox.attention(true)."}
   },
   "hi": {
-    "catalog": {"Only when it asks for attention":"सिर्फ़ ध्यान माँगने पर","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"जब तक इसका पेज phonebox.attention(true) नहीं बुलाता, स्टैक इस कार्ड को छोड़ देता है; फिर phonebox.attention(false) तक इसे दिखाता है।"}
+    "catalog": {"Only when it asks for attention":"सिर्फ़ ध्यान माँगने पर","Shown only while its page asks with phonebox.attention(true).":"सिर्फ़ तभी दिखता है जब इसका पेज phonebox.attention(true) से माँगता है।"}
   },
   "cs": {
-    "catalog": {"Only when it asks for attention":"Jen když žádá o pozornost","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"Balíček tuto kartu přeskakuje, dokud její stránka nezavolá phonebox.attention(true), a pak ji ukazuje až do phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"Jen když žádá o pozornost","Shown only while its page asks with phonebox.attention(true).":"Zobrazí se jen tehdy, když o to její stránka žádá přes phonebox.attention(true). Do té doby ji zásobník přeskakuje."}
   },
   "ar": {
-    "catalog": {"Only when it asks for attention":"فقط عندما تطلب الانتباه","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"تتخطى الحزمة هذه البطاقة حتى تستدعي صفحتها phonebox.attention(true)، ثم تعرضها حتى phonebox.attention(false)."}
+    "catalog": {"Only when it asks for attention":"فقط عندما تطلب الانتباه","Shown only while its page asks with phonebox.attention(true).":"تظهر فقط ما دامت صفحتها تطلب ذلك عبر phonebox.attention(true)، وإلا تتخطاها الكومة."}
   },
   "zh-Hant": {
-    "catalog": {"Only when it asks for attention":"僅在請求關注時","The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).":"在其頁面呼叫 phonebox.attention(true) 之前，堆疊會略過此卡片；之後一直顯示，直到呼叫 phonebox.attention(false)。"}
+    "catalog": {"Only when it asks for attention":"僅在請求關注時","Shown only while its page asks with phonebox.attention(true).":"僅在其頁面透過 phonebox.attention(true) 請求時顯示。"}
   }
 }));

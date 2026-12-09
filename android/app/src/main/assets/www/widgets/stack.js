@@ -79,13 +79,18 @@ W.stack = {
     const children = [];
     const collectedNeeds = new Set(['tick']);
     let ready = false; // requests made while the cards are still being created are settled once they all exist
+    let destroyed = false;
+    // the first card that does not wait for attention starts shown, as before (-1: every card waits for attention)
+    let currentIndex = subDefs.findIndex((d) => !d.attentionOnly);
+    let holding = false; // a card asked and has not let go yet
+    let shownBefore = -1; // the card shown when the first request came, shown again when the last one ends
+    let winner = -1; // the asking card the stack went to last; the user's own swipe stays until this changes
 
     subDefs.forEach((item, i) => {
       const def = W[item.type];
-      // every card starts hidden: show() below picks the first one that may be shown
-      const itemEl = h('div', 'stack-item');
-      itemEl.setAttribute('aria-hidden', 'true');
-      itemEl.inert = true;
+      const itemEl = h('div', `stack-item${i === currentIndex ? ' active' : ''}`);
+      itemEl.setAttribute('aria-hidden', String(i !== currentIndex));
+      itemEl.inert = i !== currentIndex;
       const child = { item, inst: {}, needs: [], always: false, el: itemEl, asking: false };
       const subBox = h('div', `w w-${item.type}${def?.bare ? ' bare' : ' card'}`);
       PhoneBoxAppearance.widget(subBox, ctx.appearance, ctx.w.appearance);
@@ -122,13 +127,8 @@ W.stack = {
       children.push(child);
     });
 
-    let currentIndex = -1; // -1: no card is shown (every card waits for attention)
-    let holding = false; // a card asked and has not let go yet
-    let shownBefore = -1; // the card shown when the first request came, shown again when the last one ends
-    let winner = -1; // the asking card the stack went to last; the user's own swipe stays until this changes
     let lastRotate = Date.now();
     let paused = false;
-    let destroyed = false;
     let dots = null;
     let pauseBtn = null;
     let clearHold = () => {};
@@ -347,7 +347,6 @@ W.stack = {
     }
 
     ready = true;
-    step('next');
     if (children.some((c) => c.asking)) settle();
     syncDots();
 

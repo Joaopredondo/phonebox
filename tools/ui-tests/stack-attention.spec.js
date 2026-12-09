@@ -127,12 +127,17 @@ test('the card settings offer "Only when it asks for attention" for Custom HTML 
   await page.evaluate(() => {
     const c = JSON.parse(localStorage.getItem('pb-demo-config'));
     c.pages = [{ id: 'sp', title: 'Stack', enabled: true, widgets: [{ id: 'st', type: 'stack', x: 0, y: 0, w: 6, h: 4,
-      options: { widgets: [{ id: 'cpu', type: 'stat', enabled: true, options: {} }, { id: 'alert', type: 'html', enabled: true, options: { html: '<p>a</p>' } }] } }] }];
+      options: { widgets: [{ id: 'cpu', type: 'stat', enabled: true, options: {} }, { id: 'alert', type: 'html', enabled: true, options: { html: '<p>a</p>' } },
+        { id: 'web', type: 'html', enabled: true, options: { url: 'https://example.com/' } }] } }] }];
     localStorage.setItem('pb-demo-config', JSON.stringify(c));
   });
   await page.reload();
   await page.goto('/settings/#pages');
   await page.locator('#canvas .wb').first().click();
+  // a web page by address gets no window.phonebox, so it cannot ask
+  await page.locator('.stack-row').nth(2).click();
+  await expect(page.locator('.stack-sub-config')).toBeVisible();
+  await expect(page.locator('.stack-attention-only')).toHaveCount(0);
   await page.locator('.stack-row').nth(0).click();
   await expect(page.locator('.stack-sub-config')).toBeVisible();
   await expect(page.locator('.stack-attention-only')).toHaveCount(0);
@@ -141,7 +146,7 @@ test('the card settings offer "Only when it asks for attention" for Custom HTML 
   await page.keyboard.press('Control+s');
   await expect(page.locator('#save')).toBeDisabled();
   const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.widgets);
-  expect(cards.map((c) => c.attentionOnly)).toEqual([undefined, true]);
+  expect(cards.map((c) => c.attentionOnly)).toEqual([undefined, true, undefined]);
 });
 
 test('dropping a widget onto the stack keeps the attention-only mark of the other cards', async ({ page }) => {

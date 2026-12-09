@@ -2724,14 +2724,15 @@ function renderStackWidgetsOption(w, o) {
           h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: tc(d.name) }))),
           h('button', { type: 'button', class: 'stack-btn-sm', title: t('panel.close'), onclick: (e) => { e.stopPropagation(); activeStackSubIdx = -1; renderInspector(); } }, icon('x'))
         ),
-        // only a Custom HTML card can ask for attention today (phonebox.attention, #1491)
-        ...(STACK_ATTENTION_TYPES.includes(item.type) ? [
+        // only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page
+        // by address gets no window.phonebox
+        ...(STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim()) ? [
           h('label', { class: 'check' },
             h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
               onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
             h('span', {}, tc('Only when it asks for attention'))),
           h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
-            tc('The stack skips this card until its page calls phonebox.attention(true), then shows it until phonebox.attention(false).')),
+            tc('Shown only while its page asks with phonebox.attention(true).')),
         ] : []),
         ...(subOptions.length > 0
           ? subOptions.filter((subO) => optionShown(subW, d, subO)).flatMap((subO) => [
