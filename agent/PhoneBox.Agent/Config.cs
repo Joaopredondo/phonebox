@@ -36,6 +36,7 @@ public sealed class AgentConfig
     /// <summary>
     /// Read NVIDIA cards through nvidia-smi (on by default). Off, nvidia-smi is never started, and LibreHardwareMonitor
     /// or the OS supply the GPU readings: on some drivers its queries make the screens go black for a moment (#716).
+    /// On, it still runs only while a panel shows GPU data, and on Linux only while the GPU is awake (#1474).
     /// </summary>
     public bool NvidiaSmi { get; set; } = true;
     public WeatherConfig Weather { get; set; } = new();
@@ -114,6 +115,8 @@ public sealed class AgentConfig
     public TrelloConfig Trello { get; set; } = new();
     /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
     public JellyfinConfig Jellyfin { get; set; } = new();
+    /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
+    public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -419,7 +422,7 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal or neumorphism.</summary>
+    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal, neumorphism or depth.</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
@@ -443,6 +446,9 @@ public sealed class DisplayConfig
     public bool ProximityWake { get; set; } = true;
     /// <summary>OLED burn-in protection: every 2 minutes the panel moves by a few pixels and the night clock drifts.</summary>
     public bool PixelShift { get; set; }
+    /// <summary>Maximum offset of the widgets on either axis in CSS pixels: 2 (default), 4 or 8.</summary>
+    [JsonConverter(typeof(PixelShiftDistanceJsonConverter))]
+    public int PixelShiftDistance { get; set; } = 2;
     /// <summary>The page dots and the permission prompt's Allow / Deny buttons at the top, for a panel whose bottom edge is hard to reach.</summary>
     public bool ControlsTop { get; set; }
     /// <summary>The same controls stacked down an edge instead: left or right (wins over <see cref="ControlsTop"/>), or none.</summary>
@@ -1389,7 +1395,7 @@ public sealed partial class ConfigStore(string path)
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
-        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" ? c.Display.Theme : "default";
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
@@ -1555,6 +1561,7 @@ public sealed partial class ConfigStore(string path)
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
+        c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
@@ -2019,6 +2026,23 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var distance) && distance is 4 or 8)
+            return (int)distance;
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
+        return 2;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value is 4 or 8 ? value : 2);
 }
 
 /// <summary>

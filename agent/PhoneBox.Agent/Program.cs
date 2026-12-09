@@ -165,6 +165,7 @@ AddMonitor<BambuMonitor>(builder.Services);
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
+AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -511,6 +512,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         return Results.BadRequest(new { error = siteError });
     if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
         return Results.BadRequest(new { error = jellyfinError });
+    if (ComputerTimeConfig.Invalid(proposed?.ComputerTime) is { } timeError)
+        return Results.BadRequest(new { error = timeError });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
@@ -750,7 +753,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         pushVersion = push.Version,
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
-        pc = sp.GetRequiredService<SystemMonitor>().Snapshot(),
+        pc = sp.GetRequiredService<SystemMonitor>().Read(), // a panel reads it: GPU data is wanted (#1474)
         // the last reading only: a widget that shows the media asks for fresh ones through GET /api/media (#523)
         media = sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()),
         audio = sp.GetRequiredService<AudioControl>().Snapshot(),
@@ -910,6 +913,18 @@ app.MapGet("/api/jellyfin/poster", async (string? id, JellyfinMonitor jellyfin, 
 });
 app.MapPost("/api/jellyfin/test", async (JellyfinConfig body, JellyfinMonitor jellyfin, CancellationToken ct) =>
     Results.Json(await jellyfin.Test(body, ct)));
+// Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
+app.MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
+{
+    var (status, body) = time.State(req.Headers["X-PhoneBox-Device"].ToString(), widget);
+    return Results.Json(body, statusCode: status);
+});
+app.MapGet("/api/computer-time/apps", (ComputerTime time) => time.Recorded() is { } apps
+    ? Results.Json(new { apps })
+    : Results.Json(new { error = "The recorded times can't be read yet" }, statusCode: 503));
+app.MapPost("/api/computer-time/clear", (ComputerTime time) => time.Clear()
+    ? Results.Json(new { ok = true })
+    : Results.Json(new { error = "The recorded times could not be deleted from the disk yet; it tries again" }, statusCode: 503));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 

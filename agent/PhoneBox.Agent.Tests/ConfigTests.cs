@@ -966,6 +966,9 @@ public class LanTests
     [InlineData("/api/ha/test", false)]
     [InlineData("/api/phones", false)]
     [InlineData("/api/rules/test", false)]
+    [InlineData("/api/computer-time", true)]
+    [InlineData("/api/computer-time/apps", false)]
+    [InlineData("/api/computer-time/clear", false)]
     [InlineData("/panel/main.js", false)]
     [InlineData("/", false)]
     public void OnlyThePhoneApiIsReachableOverWifi(string path, bool allowed) => Assert.Equal(allowed, Lan.AllowedOverLan(new PathString(path)));
@@ -1292,6 +1295,43 @@ public class ControlsSideConfigTests
     }
 }
 
+public class PixelShiftDistanceConfigTests
+{
+    [Theory]
+    [InlineData("{}", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":2}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":4}}""", 4)]
+    [InlineData("""{"display":{"pixelShiftDistance":8}}""", 8)]
+    [InlineData("""{"display":{"pixelShiftDistance":9,"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":4.5,"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":"8","pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":{"pixels":8},"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":[8],"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":null,"pixelShift":true}}""", 2)]
+    public void OnlySupportedDistancesAreSaved(string inputJson, int distance)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-pixel-shift-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            var display = new ConfigStore(path).Get().Display;
+            Assert.Equal(distance, display.PixelShiftDistance);
+            Assert.Equal(inputJson.Contains("\"pixelShift\":true"), display.PixelShift);
+            Assert.Equal(distance, display.ForPhone(true, new PhoneConfig { PixelShift = true }).PixelShiftDistance);
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(inputJson));
+            var streamedDisplay = JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!.Display;
+            Assert.Equal(distance, streamedDisplay.PixelShiftDistance);
+            Assert.Equal(display.PixelShift, streamedDisplay.PixelShift);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
+
 public class PageBarConfigTests
 {
     [Theory]
@@ -1344,6 +1384,7 @@ public class DisplayThemeConfigTests
     [InlineData("""{"display":{"theme":"instrument"}}""", "instrument")]
     [InlineData("""{"display":{"theme":"terminal"}}""", "terminal")]
     [InlineData("""{"display":{"theme":"neumorphism"}}""", "neumorphism")]
+    [InlineData("""{"display":{"theme":"depth"}}""", "depth")]
     [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
     public void NormalizesThemeOnSave(string input, string expected) =>
         Assert.Equal(expected, SavedDisplay(input).Theme);
