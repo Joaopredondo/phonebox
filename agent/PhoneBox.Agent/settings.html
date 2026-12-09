@@ -4010,13 +4010,14 @@ $('jellyfinKey').oninput = () => {
 $('jellyfinKeyRemove').onclick = () => { markRemoving(cfg.jellyfin); cfg.jellyfin.apiKey = ''; renderJellyfin(); changed(); };
 $('jellyfinUser').onchange = () => { jellyfinChosen++; const o = $('jellyfinUser').selectedOptions[0]; jellyfinPick(o?.value ? { id: o.value, name: o.textContent } : null); changed(); };
 $('jellyfinConnect').onclick = async () => {
-  const conn = jellyfinConnection(), seq = ++jellyfinSeq, chosen = jellyfinChosen;
+  const form = cfg, conn = jellyfinConnection(), seq = ++jellyfinSeq, chosen = jellyfinChosen;
   $('jellyfinState').textContent = t('panel.connecting');
   let r;
   try {
     const { url, apiKey } = cfg.jellyfin; // a typed key goes along; otherwise the agent uses the stored one for this address
     r = await (await fetch('/api/jellyfin/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, apiKey }) })).json();
   } catch (_) { r = { ok: false, errorKind: 'other' }; }
+  if (form !== cfg) { if (seq === jellyfinSeq) $('jellyfinState').textContent = ''; return; } // Revert or a reload replaced the form
   if (seq !== jellyfinSeq || conn !== jellyfinConnection()) return; // the address or key changed while it was out
   if (r.ok) {
     jellyfinUsers = r.users;

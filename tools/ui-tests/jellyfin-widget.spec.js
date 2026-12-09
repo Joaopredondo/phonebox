@@ -319,6 +319,27 @@ test('settings: a choice made while the users load is kept', async ({ page }) =>
   await expect(user).toHaveValue(ADA);
 });
 
+test('settings: an answer that comes after Revert leaves the reverted form alone', async ({ page }) => {
+  await open(page, config([], { ...server, userId: null, userName: null }), '/settings/#s/connections/jellyfin');
+  await expect(page.locator('#jellyfinUrl')).toHaveValue(server.url);
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = (url, init) => (String(url).includes('/api/jellyfin/test')
+      ? new Promise((done) => { window.__users = (users) => done(new Response(JSON.stringify({ ok: true, errorKind: null, users }), { headers: { 'Content-Type': 'application/json' } })); })
+      : real(url, init));
+  });
+  await page.locator('#jellyfinCard .switch').click(); // an unrelated change, so Revert can be pressed
+  await expect(page.locator('#revert')).toBeEnabled();
+  await page.locator('#jellyfinConnect').click();
+  await page.waitForFunction(() => !!window.__users);
+  await page.locator('#revert').click();
+  await expect(page.locator('#revert')).toBeDisabled();
+  await page.evaluate((u) => window.__users(u), [{ id: ADA, name: 'Ada' }]);
+  await expect(page.locator('#jellyfinState')).toHaveText('');
+  await expect(page.locator('#jellyfinUser')).toHaveValue('');
+  await expect(page.locator('#revert')).toBeDisabled();
+});
+
 test('settings: a stored address that cannot be used does not block other settings, and spaces are no key', async ({ page }) => {
   await open(page, config([], { enabled: false, url: 'nowhere' }), '/settings/#s/connections/jellyfin');
   await page.locator('#jellyfinKey').fill('abc1');
