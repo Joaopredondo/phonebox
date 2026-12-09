@@ -4008,6 +4008,7 @@ const jellyfinError = (kind) => t(['config', 'noKey'].includes(kind) ? 's.jellyf
   + (['auth', 'notJellyfin', 'notLocal', 'redirect', 'tls'].includes(kind) ? kind : ['dns', 'refused', 'timeout', 'server'].includes(kind) ? 'network' : 'other'));
 function renderJellyfin() {
   const j = cfg.jellyfin, moved = jellyfinAddress(j.url) !== jellyfinAddress(jellyfinSavedUrl);
+  if (j.apiKeySet && j.apiKey === '') markRemoving(j); // an empty key from Apply JSON is a removal too, which a typed-then-cleared key keeps
   const kept = !!j.apiKeySet && j.apiKey !== '';
   if ($('jellyfinUrl').value.trim() !== (j.url ?? '')) $('jellyfinUrl').value = j.url ?? '';
   if ($('jellyfinKey').value.trim() !== (j.apiKey ?? '')) $('jellyfinKey').value = j.apiKey ?? '';

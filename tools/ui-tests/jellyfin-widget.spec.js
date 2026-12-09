@@ -365,3 +365,17 @@ test('settings: the saved key can be removed, and typing then emptying the field
   await save(page);
   expect((await saved(page)).apiKey).toBeUndefined();
 });
+
+test('settings: a key removed through Apply JSON stays removed when a key is typed and cleared', async ({ page }) => {
+  await open(page, config([]), '/settings/#advanced');
+  const json = JSON.parse(await page.locator('#json').inputValue());
+  json.jellyfin.apiKey = '';
+  await page.locator('#json').fill(JSON.stringify(json));
+  await page.locator('#applyJson').click();
+  await expect(page.locator('#jsonErr')).toHaveText('');
+  await page.goto('/settings/#s/connections/jellyfin');
+  await page.locator('#jellyfinKey').fill('x');
+  await page.locator('#jellyfinKey').fill('');
+  await save(page);
+  expect((await saved(page)).apiKey).toBeUndefined();
+});
