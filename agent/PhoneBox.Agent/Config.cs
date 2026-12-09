@@ -77,6 +77,7 @@ public sealed class AgentConfig
     public ChargeConfig Charge { get; set; } = new();
     /// <summary>Per-phone settings when several phones use this agent: name, pages, home page, and screen-protection overrides.</summary>
     public List<PhoneConfig> Phones { get; set; } = [];
+    internal const int MaxBlockedPhones = 50;
     /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
     public List<string> BlockedPhoneIds { get; set; } = [];
 
@@ -1306,7 +1307,7 @@ public sealed partial class ConfigStore(string path)
         c.IgnoredDeviceSerials = (c.IgnoredDeviceSerials ?? []).Select(s => s?.Trim())
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         c.BlockedPhoneIds = (c.BlockedPhoneIds ?? []).Select(s => s?.Trim())
-            .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(50).ToList();
+            .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(AgentConfig.MaxBlockedPhones).ToList();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
         c.WorkBuddy ??= new();

@@ -3240,8 +3240,7 @@ async function setPhoneBlocked(id, blocked, btn) {
     const res = await fetch(`/api/phones/${encodeURIComponent(id)}/${blocked ? 'disconnect' : 'allow'}`, { method: 'POST', headers });
     const j = await res.json().catch(() => ({}));
     if (res.status === 409) {
-      if (j.version) cfgVersion = j.version;
-      toast(t('s.js.saveFirst'), true);
+      toast(j.error || t('s.js.saveFirst'), true);
       return;
     }
     if (!res.ok) { toast(j.error || tc('Action failed'), true); return; }

@@ -108,4 +108,39 @@ public class PhonesTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void DisconnectRejectsWhenMaxBlockedPhonesReachedWithoutDroppingPhone()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-block-cap-{Guid.NewGuid():N}.json");
+        var extraId = "extra" + Guid.NewGuid().ToString("N")[..10];
+        var blocked = Enumerable.Range(1, AgentConfig.MaxBlockedPhones).Select(i => $"blocked{i}").ToArray();
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            blockedPhoneIds = blocked,
+            phones = new[] { new { id = extraId, name = "Keep Me", pages = new[] { "home" } } },
+        }));
+        try
+        {
+            var store = new ConfigStore(path);
+            PhoneRegistry.Touch(extraId, "Pixel 8", "Wi-Fi");
+
+            var rejected = PhoneAccess.SetBlocked(store, extraId, blocked: true);
+            Assert.Equal(400, rejected.Status);
+            Assert.Equal(AgentConfig.MaxBlockedPhones, store.Get().BlockedPhoneIds.Count);
+            Assert.DoesNotContain(extraId, store.Get().BlockedPhoneIds);
+            Assert.Contains(store.Get().Phones, p => p.Id == extraId);
+            Assert.Contains(PhoneRegistry.All(), p => p.Id == extraId);
+
+            // Re-blocking an already-blocked id still succeeds (removes phone config without exceeding the cap).
+            var duplicate = PhoneAccess.SetBlocked(store, blocked[0], blocked: true);
+            Assert.Equal(200, duplicate.Status);
+            Assert.Equal(AgentConfig.MaxBlockedPhones, store.Get().BlockedPhoneIds.Count);
+        }
+        finally
+        {
+            PhoneRegistry.Remove(extraId);
+            File.Delete(path);
+        }
+    }
 }

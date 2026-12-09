@@ -24,7 +24,11 @@ public static class PhoneAccess
         if (blocked)
         {
             if (!copy.BlockedPhoneIds.Contains(id, StringComparer.Ordinal))
+            {
+                if (copy.BlockedPhoneIds.Count >= AgentConfig.MaxBlockedPhones)
+                    return new(400, $"too many blocked phones (max {AgentConfig.MaxBlockedPhones})");
                 copy.BlockedPhoneIds.Add(id);
+            }
             copy.Phones.RemoveAll(p => p.Id == id);
         }
         else
