@@ -2605,6 +2605,9 @@ function renderInspector() {
 
 /** Card types that can ask a Smart Stack for attention (#1491). */
 const STACK_ATTENTION_TYPES = ['html'];
+// only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page by
+// address gets no window.phonebox
+const stackCardCanAsk = (item) => STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim());
 function renderStackWidgetsOption(w, o) {
   const items = getStackItems(w, o);
   // typing in a child's option must not rebuild the inspector: the field would lose its focus after one character
@@ -2719,21 +2722,29 @@ function renderStackWidgetsOption(w, o) {
     if (isOpen) {
       const subW = { type: item.type, options: item.options || {} };
       const subOptions = (d.options || []).filter((opt) => opt.key !== 'widgets');
+      // shown only while the card can ask: it hides at once when the card gets a web address
+      const attentionRows = STACK_ATTENTION_TYPES.includes(item.type) ? [
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
+            onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
+          h('span', {}, tc('Only when it asks for attention'))),
+        h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
+          tc('Shown only while its page asks with phonebox.attention(true).')),
+      ] : [];
+      const syncAttentionRows = () => {
+        const can = stackCardCanAsk(item);
+        if (!can) delete item.attentionOnly;
+        for (const el of attentionRows) el.hidden = !can;
+        const box = attentionRows[0]?.querySelector('input');
+        if (box) box.checked = item.attentionOnly === true;
+      };
+      syncAttentionRows();
       const configBox = h('div', { class: 'stack-sub-config' },
         h('div', { class: 'stack-sub-header' },
           h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: tc(d.name) }))),
           h('button', { type: 'button', class: 'stack-btn-sm', title: t('panel.close'), onclick: (e) => { e.stopPropagation(); activeStackSubIdx = -1; renderInspector(); } }, icon('x'))
         ),
-        // only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page
-        // by address gets no window.phonebox
-        ...(STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim()) ? [
-          h('label', { class: 'check' },
-            h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
-              onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
-            h('span', {}, tc('Only when it asks for attention'))),
-          h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
-            tc('Shown only while its page asks with phonebox.attention(true).')),
-        ] : []),
+        ...attentionRows,
         ...(subOptions.length > 0
           ? subOptions.filter((subO) => optionShown(subW, d, subO)).flatMap((subO) => [
               ...(subO.section ? [h('h4', { class: 'opt-section' }, subO.section)] : []),
@@ -2741,6 +2752,8 @@ function renderStackWidgetsOption(w, o) {
                 item.options = item.options || {};
                 if (val === undefined) delete item.options[key]; // e.g. Follow my AI providers: the card keeps no list
                 else item.options[key] = val;
+                // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
+                syncAttentionRows();
                 save(false);
               }),
             ])

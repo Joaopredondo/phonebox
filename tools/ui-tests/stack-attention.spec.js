@@ -137,7 +137,7 @@ test('the card settings offer "Only when it asks for attention" for Custom HTML 
   // a web page by address gets no window.phonebox, so it cannot ask
   await page.locator('.stack-row').nth(2).click();
   await expect(page.locator('.stack-sub-config')).toBeVisible();
-  await expect(page.locator('.stack-attention-only')).toHaveCount(0);
+  await expect(page.locator('.stack-attention-only')).toBeHidden();
   await page.locator('.stack-row').nth(0).click();
   await expect(page.locator('.stack-sub-config')).toBeVisible();
   await expect(page.locator('.stack-attention-only')).toHaveCount(0);
@@ -147,6 +147,15 @@ test('the card settings offer "Only when it asks for attention" for Custom HTML 
   await expect(page.locator('#save')).toBeDisabled();
   const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.widgets);
   expect(cards.map((c) => c.attentionOnly)).toEqual([undefined, true, undefined]);
+
+  // giving the card a web address takes the mark away: such a page cannot ask, so it must not stay hidden for good
+  await page.locator('.stack-sub-config').getByText(/Web page address/).locator('xpath=following::input[1]').fill('https://example.com/');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.stack-attention-only')).toBeHidden();
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('#save')).toBeDisabled();
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.widgets);
+  expect(after[1].attentionOnly).toBeUndefined();
 });
 
 test('dropping a widget onto the stack keeps the attention-only mark of the other cards', async ({ page }) => {
