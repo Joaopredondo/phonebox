@@ -978,6 +978,7 @@ W.sessions = {
     // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
     // that cannot see the computer would claim "all clear" about work it knows nothing about.
     const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
+    let openDetail = null;
     if (light) light.hidden = true;
     // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
     // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
@@ -1157,6 +1158,7 @@ W.sessions = {
     };
     const openDetails = (s) => {
       haptic();
+      if (openDetail) { const prev = openDetail; openDetail = null; prev.dismiss(); }
       const backdrop = h('div', 'session-backdrop');
       const panel = h('div', 'session-panel');
       panel.setAttribute('role', 'dialog');
@@ -1167,7 +1169,7 @@ W.sessions = {
       let stopConversation = () => {};
       let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); };
+      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
       close.addEventListener('click', dismiss);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
       panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
@@ -1216,13 +1218,14 @@ W.sessions = {
       document.body.append(backdrop);
       close.focus();
       document.addEventListener('keydown', onKey);
+      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
     };
     return {
       update() {
         const sessions = D.work?.sessions;
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; return; }
+        if (!sessions) { if (light) light.hidden = true; if (openDetail) { const d = openDetail; openDetail = null; d.dismiss(); } return; }
         // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
         // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
         // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
@@ -1300,6 +1303,14 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
+        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
+        // removed (title sharing turned off) closes the dialog instead of keeping the stale title
+        if (openDetail) {
+          const s = sessions.find((x) => x.id === openDetail.id);
+          if (!s) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+        }
       },
     };
   },
