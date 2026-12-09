@@ -45,10 +45,6 @@ W['hermes-office'] = {
   needs: ['work', 'tick'],
   create(box, { o }) {
     const root = h('div', 'w-hermes-office');
-    const head = h('div', 'w-head', h('span', 's-label', t('w.hermes.title')), h('span', 'w-sum'));
-    const sum = head.querySelector('.w-sum');
-    const body = h('div', 'hm-body');
-    root.append(head, body);
     box.append(root);
 
     box.style.setProperty('--c', '#a78bfa');
@@ -56,6 +52,10 @@ W['hermes-office'] = {
     let lastKey = '';
     let list = null;
     let ageEls = [];
+
+    const head = h('div', 'w-head', h('span', 's-label', t('w.hermes.title')), h('span', 'w-sum'));
+    const sum = head.querySelector('.w-sum');
+    const body = h('div', 'hm-body');
 
     const viewOf = (w, hg, hasAgents) => {
       if (o.view && o.view !== 'auto') return o.view;
@@ -114,25 +114,25 @@ W['hermes-office'] = {
       for (const g of BUCKETS) chips.append(statusChip(t(g.label), byBucket[g.key], g.cls));
       const parts = [head, bar, chips];
       if (titles) {
-        const groups = h('div', 'hm-groups');
+        const cols = h('div', 'hm-columns');
         for (const g of BUCKETS) {
           const tasks = (b.tasks || []).filter((tk) => bucketOf(tk.status) === g.key);
           if (!byBucket[g.key] && !tasks.length) continue;
-          const group = h('div', 'hm-group hm-' + g.cls);
-          group.append(h('div', 'hm-group-head',
-            h('span', 'hm-group-name', t(g.label)),
-            h('span', 'hm-group-count', count(byBucket[g.key] || tasks.length))));
+          const col = h('div', 'hm-column hm-' + g.cls);
+          col.append(h('div', 'hm-column-head',
+            h('span', 'hm-column-name', t(g.label)),
+            h('span', 'hm-column-count', count(byBucket[g.key] || tasks.length))));
           for (const tk of tasks) {
-            group.append(h('div', 'hm-task ' + (tk.status || 'todo'),
+            col.append(h('div', 'hm-task ' + (tk.status || 'todo'),
               h('span', 'hm-task-mark', GLYPH[String(tk.status || '').toLowerCase()] || '○'),
               h('span', 'hm-task-title', tk.title || ('#' + tk.id)),
               tk.assignee ? h('span', 'hm-task-who', tk.assignee) : null));
           }
           const hidden = (byBucket[g.key] || 0) - tasks.length;
-          if (hidden > 0) group.append(h('div', 'hm-more', t('w.hermes.more', { n: hidden })));
-          groups.append(group);
+          if (hidden > 0) col.append(h('div', 'hm-more', t('w.hermes.more', { n: hidden })));
+          cols.append(col);
         }
-        parts.push(groups.children.length ? groups : h('div', 'hm-empty', t('w.hermes.noTasks')));
+        parts.push(cols.children.length ? cols : h('div', 'hm-empty', t('w.hermes.noTasks')));
       } else if (o.tasks === 'titles') {
         parts.push(h('div', 'hm-empty', t('w.hermes.titlesOff')));
       }
@@ -148,11 +148,14 @@ W['hermes-office'] = {
       if (key === lastKey) return;
       lastKey = key;
 
-      body.replaceChildren();
+      root.replaceChildren();
       ageEls = [];
 
-      if (!hasFrame) { body.append(h('div', 'empty', t('w.loading'))); return; }
-      if (!f) { body.append(h('div', 'empty', t('w.hermes.officeOff'))); return; }
+      if (!hasFrame) { root.append(h('div', 'empty', t('w.loading'))); return; }
+      if (!f) { return; }
+
+      root.append(head, body);
+      body.replaceChildren();
 
       const agentsAll = f.agents || [];
       const boardsAll = wantedBoards(o, f.boards || []);
