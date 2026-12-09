@@ -115,6 +115,7 @@ public static class Lan
             if (!IPAddress.TryParse(host.Trim(), out var address) || !AcceptedExtraAddress(address)) continue;
             var normalized = address.ToString();
             if (!result.Contains(normalized)) result.Add(normalized);
+            if (result.Count == 8) break;
         }
         return result;
     }
@@ -122,7 +123,7 @@ public static class Lan
     internal static IReadOnlyList<string> MergeAddresses(IReadOnlyList<string> lan,
         IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts)
     {
-        var result = lan.Concat(tailscale).Concat(NormalizeExtraHosts(extraHosts)).Distinct().ToList();
+        var result = NormalizeExtraHosts(extraHosts).Concat(lan).Concat(tailscale).Distinct().ToList();
         return result;
     }
 
