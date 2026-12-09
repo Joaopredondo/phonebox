@@ -307,6 +307,18 @@ restart it after changing or removing the key). PhoneBox asks
 quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
 The key is never written to the log or sent to the phone.
 
+**MiniMax Token Plan quotas** are off by default. Create a Token Plan subscription key in the
+[MiniMax console](https://platform.minimax.io), tick **MiniMax** in **Settings › General › AI quotas & CodexBar** (or
+pick it in a widget) and paste the key in **MiniMax API key** below it. The key is write-only: the page never shows it
+again, and **Remove the saved key** clears it. Without a saved key PhoneBox uses the `MINIMAX_API_KEY` environment
+variable (on Windows, `setx MINIMAX_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user,
+without a restart, unless the agent itself started with `MINIMAX_API_KEY` set; then restart it after changing the key).
+For the China site, set `MINIMAX_CN_API_KEY` instead: its key comes from that variable, and the China hosts are used.
+PhoneBox asks `minimax.io/v1/token_plan/remains` every 3 minutes, only while an enabled page shows MiniMax quotas. The
+card shows the plan name, the model and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone. A pay-as-you-go API key is not a subscription key: the usage
+endpoint refuses it.
+
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
 account-wide limits through `codex app-server` even when no Codex session is active. It runs every few minutes while
