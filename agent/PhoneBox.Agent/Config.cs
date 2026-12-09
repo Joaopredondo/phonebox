@@ -36,6 +36,7 @@ public sealed class AgentConfig
     /// <summary>
     /// Read NVIDIA cards through nvidia-smi (on by default). Off, nvidia-smi is never started, and LibreHardwareMonitor
     /// or the OS supply the GPU readings: on some drivers its queries make the screens go black for a moment (#716).
+    /// On, it still runs only while a panel shows GPU data, and on Linux only while the GPU is awake (#1474).
     /// </summary>
     public bool NvidiaSmi { get; set; } = true;
     [JsonConverter(typeof(LenientStringJsonConverter))]
@@ -114,6 +115,8 @@ public sealed class AgentConfig
 
     /// <summary>Trello for the Task board widget and the "a Trello card is due" rule (off by default). The key and the token are write-only and never reach the phone.</summary>
     public TrelloConfig Trello { get; set; } = new();
+    /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
+    public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -354,6 +357,12 @@ public sealed class DisplayConfig
     public int IdleReturnSec { get; set; } = 90;
     /// <summary>Vibrate when a session finishes or needs input.</summary>
     public bool Vibrate { get; set; } = true;
+    /// <summary>Pattern for a finished session: default (two pulses), single or long.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishVibrationPattern { get; set; } = "default";
+    /// <summary>Vibration strength for a finished session: default (phone setting), soft, medium or strong.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishVibrationStrength { get; set; } = "default";
     /// <summary>Show a message when a session finishes. The "needs input" message always shows.</summary>
     public bool FinishToast { get; set; } = true;
     /// <summary>How long that message stays, in seconds (3-30); 0 keeps it until it is tapped (#1164).</summary>
@@ -413,7 +422,7 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal or neumorphism.</summary>
+    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal, neumorphism or depth.</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
@@ -437,6 +446,9 @@ public sealed class DisplayConfig
     public bool ProximityWake { get; set; } = true;
     /// <summary>OLED burn-in protection: every 2 minutes the panel moves by a few pixels and the night clock drifts.</summary>
     public bool PixelShift { get; set; }
+    /// <summary>Maximum offset of the widgets on either axis in CSS pixels: 2 (default), 4 or 8.</summary>
+    [JsonConverter(typeof(PixelShiftDistanceJsonConverter))]
+    public int PixelShiftDistance { get; set; } = 2;
     /// <summary>The page dots and the permission prompt's Allow / Deny buttons at the top, for a panel whose bottom edge is hard to reach.</summary>
     public bool ControlsTop { get; set; }
     /// <summary>The same controls stacked down an edge instead: left or right (wins over <see cref="ControlsTop"/>), or none.</summary>
@@ -1131,6 +1143,8 @@ public sealed partial class ConfigStore(string path)
     /// <summary>Pages a fresh install (or an empty page list) starts with.</summary>
     public static readonly string[] DefaultPages = ["home", "ai", "work", "system", "procs", "deck"];
 
+    public static readonly TimeSpan DefaultStatInterval = TimeSpan.FromMilliseconds(500);
+
     public static readonly JsonSerializerOptions ReadOpts = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -1164,9 +1178,22 @@ public sealed partial class ConfigStore(string path)
     }
 
     private readonly Lock _lock = new();
+    private readonly TimeSpan _statInterval;
+    private readonly TimeProvider _timeProvider = TimeProvider.System;
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
     private DateTime _seen = DateTime.MinValue; // write time of the file as last looked at, readable or not
+    private CacheSnapshot? _snapshot;
+
+    private sealed record CacheSnapshot(AgentConfig Config, long CheckedAtTimestamp);
+
+    public ConfigStore(string path, TimeSpan statInterval) : this(path, statInterval, TimeProvider.System) { }
+
+    public ConfigStore(string path, TimeSpan statInterval, TimeProvider timeProvider) : this(path)
+    {
+        _statInterval = statInterval;
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+    }
 
     public string Path => path;
 
@@ -1174,7 +1201,17 @@ public sealed partial class ConfigStore(string path)
     System.IO.Path.GetFullPath(path))!;
 
     /// <summary>Version stamp (file write time) so the phone can notice changes.</summary>
-    public long Version { get { Get(); return _seen.Ticks; } }
+    public long Version => GetLive().Version;
+
+    /// <summary>Current settings and their matching file-time version, read together without the short stat cache.</summary>
+    public (AgentConfig Config, long Version) GetLive()
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            return (_config, _seen.Ticks);
+        }
+    }
 
     /// <summary>
     /// <see cref="Version"/> for a JSON reply. File-time ticks (~6.4e17) are beyond what a JavaScript number holds
@@ -1183,26 +1220,50 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string VersionText => Version.ToString(CultureInfo.InvariantCulture);
 
-    public AgentConfig Get()
+    public AgentConfig Get() => Get(force: false);
+
+    private AgentConfig Get(bool force)
     {
+        if (!force && Cached() is { } cached) return cached;
         lock (_lock)
         {
-            try
-            {
-                var stamp = File.GetLastWriteTimeUtc(path);
-                _seen = stamp;
-                if (stamp != _stamp)
-                {
-                    _config = Normalize(JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts) ?? new());
-                    _stamp = stamp;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"could not read config ({path}): {ex.Message}");
-            }
+            if (!force && Cached() is { } lockedCached) return lockedCached;
+            RefreshLocked();
             return _config;
         }
+    }
+
+    private AgentConfig? Cached()
+    {
+        if (_statInterval <= TimeSpan.Zero || Volatile.Read(ref _snapshot) is not { } snapshot) return null;
+        var elapsed = _timeProvider.GetElapsedTime(snapshot.CheckedAtTimestamp);
+        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot.Config : null;
+    }
+
+    private void RefreshLocked()
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(path);
+            _seen = stamp;
+            if (stamp != _stamp)
+            {
+                _config = Normalize(JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts) ?? new());
+                _stamp = stamp;
+            }
+            PublishSnapshotLocked();
+        }
+        catch (Exception ex)
+        {
+            Volatile.Write(ref _snapshot, null);
+            Console.Error.WriteLine($"could not read config ({path}): {ex.Message}");
+        }
+    }
+
+    private void PublishSnapshotLocked()
+    {
+        if (_statInterval > TimeSpan.Zero)
+            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _timeProvider.GetTimestamp()));
     }
 
     /// <summary>Save refused: the file changed after the caller loaded it (<see cref="Save"/> with an expected version).</summary>
@@ -1227,6 +1288,7 @@ public sealed partial class ConfigStore(string path)
                 Advance(before);
             }
             catch { }
+            finally { Volatile.Write(ref _snapshot, null); }
         }
     }
 
@@ -1255,7 +1317,7 @@ public sealed partial class ConfigStore(string path)
         try { cfg = JsonSerializer.Deserialize<AgentConfig>(json, ReadOpts) ?? throw new JsonException("empty"); }
         catch (JsonException ex) { return "Invalid JSON: " + ex.Message; }
 
-        var staleIds = Get().Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
         {
@@ -1288,6 +1350,7 @@ public sealed partial class ConfigStore(string path)
             Advance(before);
             _config = cfg;
             _stamp = _seen = File.GetLastWriteTimeUtc(path);
+            PublishSnapshotLocked();
             savedVersion = _seen.Ticks;
         }
         return null;
@@ -1332,7 +1395,7 @@ public sealed partial class ConfigStore(string path)
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
-        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" ? c.Display.Theme : "default";
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
@@ -1357,6 +1420,8 @@ public sealed partial class ConfigStore(string path)
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
+        c.Display.FinishVibrationPattern = c.Display.FinishVibrationPattern is "single" or "long" ? c.Display.FinishVibrationPattern : "default";
+        c.Display.FinishVibrationStrength = c.Display.FinishVibrationStrength is "soft" or "medium" or "strong" ? c.Display.FinishVibrationStrength : "default";
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
         c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
         c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
@@ -1495,6 +1560,7 @@ public sealed partial class ConfigStore(string path)
         c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
+        c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
@@ -1780,7 +1846,8 @@ public sealed partial class ConfigStore(string path)
         long version;
         lock (_lock)
         {
-            c = Get();
+            RefreshLocked();
+            c = _config;
             // The first save needs the missing-file stamp. For existing files, only overwrite a snapshot we read.
             version = (_stamp == DateTime.MinValue && !File.Exists(path) ? _seen : _stamp).Ticks;
         }
@@ -1959,11 +2026,29 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
-        reader.Skip();
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
         return "";
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var distance) && distance is 4 or 8)
+            return (int)distance;
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
+        return 2;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value is 4 or 8 ? value : 2);
 }
 
 /// <summary>

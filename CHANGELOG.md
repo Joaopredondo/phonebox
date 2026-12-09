@@ -25,6 +25,25 @@
   has its icon again in Settings, and a missing icon falls back to a generic one instead of an empty box.
 - **Neumorphism and Disable shadows (#1466, [wesley-prado](https://github.com/wesley-prado))**: a transparent Custom
   HTML widget gets no hairline border.
+- **Computer time** widget (System) (#1435, #1478, [Rontaro](https://github.com/Rontaro)): the time spent in each app
+  today and over the last 7 days, Windows first. Off by default in **Settings › General › Computer time**; it records
+  only app names and minutes (no window titles or paths), keeps 30 days on the computer, has an ignore list and a
+  Clear button, and stores nothing while off. See PRIVACY.md.
+- **Depth theme (#1453, [Aatif70](https://github.com/Aatif70))**: the panel as smoked-glass cards floating over a room
+  lit by the accent or the playing album, with the most-used cards a layer nearer; while you swipe, the pages in view
+  step back. Available in **Settings › Display › Theme**; Disable shadows, e-ink and reduced motion are respected.
+- **Pixel shift distance (#986, #1447, [metergames](https://github.com/metergames))**: OLED burn-in protection can move
+  the widgets 2, 4 or 8 px. 2 px stays the default and moves the whole panel as before; at 4 and 8 px only the widgets
+  move, inside the page margins, and the page dots and approval buttons stay in place.
+- **Pushed value initial value (#1419, #1443, [enesoglu](https://github.com/enesoglu))**: a Pushed value widget can show
+  a value of your choice, in its chosen style, until the first value arrives, and again after a DELETE.
+- **Media play/pause (#1427, [rshd123](https://github.com/rshd123))**: the button keeps the state you tapped until the
+  player reports it (if it never does, the button goes back after a short wait), instead of flipping back for a
+  second or two; a seek's position holds the same way.
+- **nvidia-smi only while needed (#1474, #1486, [betoavila92389-oss](https://github.com/betoavila92389-oss))**:
+  `nvidia-smi` runs only while a panel is reading and an enabled page shows GPU data. On Linux it also lets a laptop's
+  discrete GPU sleep where the kernel's runtime power management is on: after ten seconds at 0 % it stops asking, and while the GPU sleeps the panel shows it at 0 %
+  without waking it.
 
 ## 0.10.20 — 2026-12-08
 
