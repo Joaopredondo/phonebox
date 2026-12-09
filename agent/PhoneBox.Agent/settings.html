@@ -1419,6 +1419,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/locale-zz-screen-camera.js"></script>
+<script src="../panel/locale-zz-discord-bar.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -1842,12 +1843,12 @@ function optVal(w, o) {
   // The previous Clock alignment value is an alias for the logical start.
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
-/** An option with showWhen {key, not} is drawn only while the widget's option <key> is not set to <not> (an option that does nothing while another is off is not offered). */
+/** An option with showWhen is drawn when the referenced option matches "is" or differs from "not". */
 function optionShown(w, d, o) {
   if (!o.showWhen) return true;
   const driver = d.options.find((x) => x.key === o.showWhen.key);
   const v = driver ? optVal(w, driver) : undefined;
-  return v !== o.showWhen.not;
+  return o.showWhen.is !== undefined ? v === o.showWhen.is : v !== o.showWhen.not;
 }
 function optionLabel(w, d, o) {
   if (!o.labelWhen) return o.label;

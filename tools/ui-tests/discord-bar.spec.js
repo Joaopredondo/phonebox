@@ -38,18 +38,77 @@ test('a tall six-column Discord bar shows member names alongside avatars', async
   await expect(b.locator('.dcb-stack')).toBeHidden();
 });
 
-test('Discord bar tint follows the tile fill, including zero', async ({ page }) => {
-  const options = { useCustomBackground: true, backgroundColor: '#4d2c56' };
+test('Discord blue stays the default and theme and custom backgrounds follow tile fill', async ({ page }) => {
+  const options = { backgroundMode: 'custom', backgroundColor: '#4d2c56' };
   const appearance = { useGlobalFill: false, widgetFill: 38 };
+  const clear = { ...appearance, widgetFill: 0 };
   await show(page, [
-    { ...bar('tint', 0, 0, 12, 1, options), appearance },
-    { ...bar('clear', 0, 1, 12, 1, options), appearance: { ...appearance, widgetFill: 0 } },
-    { ...bar('theme', 0, 2, 12, 1), appearance: { ...appearance, widgetFill: 0 } },
+    { ...bar('legacy', 0, 0, 12, 1), appearance: clear },
+    { ...bar('tint', 0, 1, 12, 1, options), appearance },
+    { ...bar('clear', 0, 2, 12, 1, options), appearance: clear },
+    { ...bar('theme', 0, 3, 12, 1, { backgroundMode: 'theme' }), appearance: clear },
   ]);
   const bars = page.locator('.w-discord-bar');
-  await expect(bars.nth(0)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0.38)');
-  await expect(bars.nth(1)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0)');
-  await expect(bars.nth(2)).toHaveCSS('background-color', /^rgba\(\d+, \d+, \d+, 0\)$/);
+  await expect(bars.nth(0)).toHaveCSS('background-color', 'rgb(88, 101, 242)');
+  await expect(bars.nth(1)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0.38)');
+  await expect(bars.nth(2)).toHaveCSS('background-color', 'rgba(77, 44, 86, 0)');
+  await expect(bars.nth(3)).toHaveCSS('background-color', /^rgba\(\d+, \d+, \d+, 0\)$/);
+});
+
+test('changing the background of a mounted Discord bar removes its old tint', async ({ page }) => {
+  await show(page, [bar('b', 0, 0, 12, 1)]);
+  const result = await page.evaluate(async () => {
+    const { W } = await import('/panel/registry.js');
+    const box = document.createElement('div');
+    box.className = 'w w-discord-bar card';
+    document.body.append(box);
+    const o = { backgroundMode: 'custom', autoHide: false };
+    const instance = W['discord-bar'].create(box, { o, page: {} });
+    function snapshot() {
+      return {
+        mode: box.dataset.discordBarBackground,
+        tint: box.style.getPropertyValue('--discord-bar-bg-rgb'),
+        colour: getComputedStyle(box).backgroundColor,
+      };
+    }
+    try {
+      const custom = snapshot();
+      o.backgroundMode = 'theme';
+      instance.update('tick');
+      const theme = snapshot();
+      o.backgroundMode = 'discord';
+      instance.update('tick');
+      return { custom, theme, discord: snapshot() };
+    } finally {
+      instance.destroy();
+      box.remove();
+    }
+  });
+  expect(result.custom).toMatchObject({ mode: 'custom', tint: '32, 35, 43' });
+  expect(result.theme).toMatchObject({ mode: 'theme', tint: '' });
+  expect(result.theme.colour).not.toBe(result.custom.colour);
+  expect(result.discord).toEqual({ mode: undefined, tint: '', colour: 'rgb(88, 101, 242)' });
+});
+
+test('the Russian Discord bar inspector shows the colour picker only in custom mode', async ({ page }) => {
+  await show(page, [bar('b', 0, 0, 12, 1)]);
+  await page.evaluate(() => {
+    const config = JSON.parse(localStorage.getItem('pb-demo-config'));
+    config.display = { ...config.display, language: 'ru' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(config));
+  });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#pages');
+  await page.locator('.wb').first().click();
+  const mode = page.locator('.field').filter({ hasText: 'Фон панели Discord' }).locator('select');
+  const colour = page.locator('.field').filter({ hasText: 'Цвет фона плитки' }).locator('input[type=color]');
+  await expect(mode).toHaveValue('discord');
+  await expect(mode.locator('option')).toHaveText(['Фирменный цвет Discord', 'Фон плитки из темы', 'Свой цвет']);
+  await expect(colour).toHaveCount(0);
+  await mode.selectOption('custom');
+  await expect(colour).toHaveValue('#20232b');
+  await mode.selectOption('theme');
+  await expect(colour).toHaveCount(0);
 });
 
 test('outside a channel the bar hides after a short wait and the widget below takes its row', async ({ page }) => {
