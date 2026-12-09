@@ -1209,6 +1209,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-area="ai">
+        <h3 data-i18n="w.sessions">AI sessions</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="zcode.sessions" aria-labelledby="zcodeSessionsLabel"><span></span></label> <span id="zcodeSessionsLabel" data-i18n="s.zcode.sessions">Show zcode sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="zcode.shareSessionTitles"> <span data-i18n="s.zcode.shareSessionTitles">Show zcode session titles on the phone (zcode writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="minimaxCode.sessions" aria-labelledby="minimaxCodeSessionsLabel"><span></span></label> <span id="minimaxCodeSessionsLabel" data-i18n="s.minimaxCode.sessions">Show MiniMax Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="minimaxCode.shareSessionTitles"> <span data-i18n="s.minimaxCode.shareSessionTitles">Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)</span></label>
+      </div>
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
