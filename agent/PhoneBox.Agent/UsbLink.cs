@@ -32,6 +32,8 @@ public sealed partial class UsbLink(int port, string pin)
     public const string PinUri = "content://net.oxog.phonebox.deskpanel.usb/pin";
 
     private readonly ConcurrentDictionary<string, string> _keys = new(); // adb serial -> the key its app made
+    private readonly ConcurrentDictionary<string, string> _deviceBySerial = new(); // adb serial -> X-PhoneBox-Device
+    private readonly ConcurrentDictionary<string, string> _blockedSerials = new(); // adb serial -> blocked X-PhoneBox-Device
     private int _unknownKey;
 
     /// <summary>A free loopback port for the tunnel, picked at start.</summary>
@@ -46,14 +48,65 @@ public sealed partial class UsbLink(int port, string pin)
     public bool HasKey(string serial) => _keys.ContainsKey(serial);
     internal bool MatchesPhone(string? serial, string? authorization) =>
         serial is not null && _keys.TryGetValue(serial, out var key) && Lan.Matches(authorization, key);
-    public void SetKey(string serial, string key) => _keys[serial] = key;
-    public void Forget(string serial) => _keys.TryRemove(serial, out _);
+    public void SetKey(string serial, string key)
+    {
+        if (_blockedSerials.ContainsKey(serial)) return;
+        _keys[serial] = key;
+    }
+
+    public void Forget(string serial)
+    {
+        _keys.TryRemove(serial, out _);
+        _deviceBySerial.TryRemove(serial, out _);
+    }
+
+    /// <summary>Associates the attached USB serial matching <paramref name="authorization"/> with <paramref name="deviceId"/>.</summary>
+    public void RememberDevice(string? authorization, string deviceId)
+    {
+        if (string.IsNullOrEmpty(authorization) || !PhoneRegistry.IsValidId(deviceId)) return;
+        foreach (var (serial, key) in _keys)
+            if (Lan.Matches(authorization, key))
+                _deviceBySerial[serial] = deviceId;
+    }
+
+    private void BlockSerial(string serial, string deviceId)
+    {
+        _blockedSerials[serial] = deviceId;
+        Forget(serial);
+    }
+
+    /// <summary>Forgets and blocks any USB serial known to belong to <paramref name="deviceId"/> until re-allowed.</summary>
+    public void ForgetDevice(string deviceId)
+    {
+        if (!PhoneRegistry.IsValidId(deviceId)) return;
+        foreach (var (serial, id) in _deviceBySerial)
+            if (string.Equals(id, deviceId, StringComparison.Ordinal))
+                BlockSerial(serial, deviceId);
+    }
+
+    /// <summary>Forgets and blocks any USB serial matching <paramref name="authorization"/> for a blocked device.</summary>
+    public void ForgetAuthorization(string? authorization, string deviceId)
+    {
+        if (string.IsNullOrEmpty(authorization) || !PhoneRegistry.IsValidId(deviceId)) return;
+        foreach (var (serial, key) in _keys)
+            if (Lan.Matches(authorization, key))
+                BlockSerial(serial, deviceId);
+    }
+
+    /// <summary>Allows previously blocked USB serials for <paramref name="deviceId"/> to register keys again.</summary>
+    public void AllowDevice(string deviceId)
+    {
+        if (!PhoneRegistry.IsValidId(deviceId)) return;
+        foreach (var (serial, id) in _blockedSerials)
+            if (string.Equals(id, deviceId, StringComparison.Ordinal))
+                _blockedSerials.TryRemove(new KeyValuePair<string, string>(serial, id));
+    }
 
     /// <summary>Forgets the keys of phones that are no longer attached.</summary>
     public void Retain(IReadOnlyCollection<string> serials)
     {
         foreach (var serial in _keys.Keys)
-            if (!serials.Contains(serial)) _keys.TryRemove(serial, out _);
+            if (!serials.Contains(serial)) Forget(serial);
     }
 
     /// <summary>True once after a request came with a key the agent doesn't know (a reinstalled app, a new phone).</summary>

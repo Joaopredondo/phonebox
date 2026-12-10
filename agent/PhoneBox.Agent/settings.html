@@ -3247,10 +3247,21 @@ async function setPhoneBlocked(id, blocked, btn) {
     if (j.version) cfgVersion = j.version;
     cfg.blockedPhoneIds = Array.isArray(j.blockedPhoneIds) ? j.blockedPhoneIds : [];
     if (blocked && Array.isArray(cfg.phones)) cfg.phones = cfg.phones.filter((x) => x.id !== id);
+    if (blocked) {
+      // Disconnect rotates the shared Wi-Fi key; refresh cfg.lan.token so a later Save does not write the old key back.
+      try {
+        const fresh = await fetch('/api/settings');
+        if (fresh.ok) {
+          const fj = await fresh.json();
+          if (fj?.lan?.token) cfg.lan = { ...(cfg.lan || {}), token: fj.lan.token };
+        }
+      } catch (_) {}
+    }
     try {
       const s = JSON.parse(saved);
       s.blockedPhoneIds = cfg.blockedPhoneIds;
       if (blocked && Array.isArray(s.phones)) s.phones = s.phones.filter((x) => x.id !== id);
+      if (blocked && cfg.lan?.token) s.lan = { ...(s.lan || {}), token: cfg.lan.token };
       saved = JSON.stringify(s);
     } catch (_) {}
     changed();

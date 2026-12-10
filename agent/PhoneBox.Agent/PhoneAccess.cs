@@ -11,7 +11,7 @@ public static class PhoneAccess
     public sealed record Result(int Status, string? Error = null, string? Version = null,
         IReadOnlyList<string>? BlockedPhoneIds = null, IReadOnlyList<PhoneConfig>? Phones = null);
 
-    public static Result SetBlocked(ConfigStore cfg, string id, bool blocked, long? expectedVersion = null)
+    public static Result SetBlocked(ConfigStore cfg, string id, bool blocked, long? expectedVersion = null, UsbLink? usb = null)
     {
         if (!PhoneRegistry.IsValidId(id)) return new(400, "invalid phone id");
 
@@ -20,6 +20,7 @@ public static class PhoneAccess
         var copy = JsonSerializer.Deserialize<AgentConfig>(json, ConfigStore.WriteOpts) ?? new AgentConfig();
         copy.BlockedPhoneIds ??= [];
         copy.Phones ??= [];
+        copy.Lan ??= new();
 
         if (blocked)
         {
@@ -30,6 +31,8 @@ public static class PhoneAccess
                 copy.BlockedPhoneIds.Add(id);
             }
             copy.Phones.RemoveAll(p => p.Id == id);
+            // Rotate the shared Wi-Fi key so a disconnected phone cannot reconnect by dropping or changing X-PhoneBox-Device.
+            copy.Lan.Token = ConfigStore.NewToken();
         }
         else
         {
@@ -43,7 +46,12 @@ public static class PhoneAccess
         if (blocked)
         {
             PhoneRegistry.Remove(id);
+            usb?.ForgetDevice(id);
             StateSignal.Poke();
+        }
+        else
+        {
+            usb?.AllowDevice(id);
         }
 
         var current = cfg.Get();

@@ -1740,7 +1740,7 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
-    private static string NewToken() =>
+    internal static string NewToken() =>
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Makes sure the generated Wi-Fi token is written to disk so it stays stable across restarts.</summary>

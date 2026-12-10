@@ -1,4 +1,13 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -79,28 +88,47 @@ public class PhonesTests
         {
             var store = new ConfigStore(path);
             PhoneRegistry.Touch(id, "Pixel 8", "Wi-Fi");
-            var gate = new RequestGate(8765, [], new UsbLink(8767, "unused"), 8766, store, _ => false,
-                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            var usb = new UsbLink(8767, "unused");
+            usb.SetKey("serial-a", "usb-key-a-0123456789abcdef0123456789abcd");
+            var gate = new RequestGate(8765, [], usb, 8766, store, _ => false, NullLogger.Instance);
 
             Assert.True(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", id));
+            Assert.True(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", "Bearer usb-key-a-0123456789abcdef0123456789abcd", id));
+            Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", null));
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", "Bearer usb-key-a-0123456789abcdef0123456789abcd", ""));
 
-            var conflict = PhoneAccess.SetBlocked(store, id, blocked: true, expectedVersion: 1);
+            var conflict = PhoneAccess.SetBlocked(store, id, blocked: true, expectedVersion: 1, usb: usb);
             Assert.Equal(409, conflict.Status);
 
-            var bad = PhoneAccess.SetBlocked(store, "../bad", blocked: true);
+            var bad = PhoneAccess.SetBlocked(store, "../bad", blocked: true, usb: usb);
             Assert.Equal(400, bad.Status);
 
-            var disconnected = PhoneAccess.SetBlocked(store, id, blocked: true);
+            var disconnected = PhoneAccess.SetBlocked(store, id, blocked: true, usb: usb);
             Assert.Equal(200, disconnected.Status);
             Assert.Contains(id, store.Get().BlockedPhoneIds);
             Assert.DoesNotContain(store.Get().Phones, p => p.Id == id);
             Assert.DoesNotContain(PhoneRegistry.All(), p => p.Id == id);
+            // Both credentials are revoked: the old Wi-Fi token is rotated and the USB serial key is forgotten.
+            Assert.NotEqual("secret-lan-token", store.Get().Lan.Token);
+            Assert.False(usb.HasKey("serial-a"));
             Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", id));
+            Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", "newrandomid"));
+            Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", $"Bearer {store.Get().Lan.Token}", id));
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", "Bearer usb-key-a-0123456789abcdef0123456789abcd", id));
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", "Bearer usb-key-a-0123456789abcdef0123456789abcd", "newrandomid"));
+            // AdbReverse re-reading the key while blocked cannot re-arm that serial.
+            usb.SetKey("serial-a", "usb-key-a-0123456789abcdef0123456789abcd");
+            Assert.False(usb.HasKey("serial-a"));
 
-            var allowed = PhoneAccess.SetBlocked(store, id, blocked: false);
+            var allowed = PhoneAccess.SetBlocked(store, id, blocked: false, usb: usb);
             Assert.Equal(200, allowed.Status);
             Assert.DoesNotContain(id, store.Get().BlockedPhoneIds);
-            Assert.True(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", id));
+            // The old Wi-Fi key stays dead; the phone must re-pair for the new token.
+            Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", "Bearer secret-lan-token", id));
+            Assert.True(gate.PhoneAllowed(8766, true, "GET", "/api/state", "", $"Bearer {store.Get().Lan.Token}", id));
+            usb.SetKey("serial-a", "usb-key-a-0123456789abcdef0123456789abcd");
+            Assert.True(usb.HasKey("serial-a"));
+            Assert.True(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", "Bearer usb-key-a-0123456789abcdef0123456789abcd", id));
         }
         finally
         {
@@ -141,6 +169,153 @@ public class PhonesTests
         {
             PhoneRegistry.Remove(extraId);
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task DisconnectRevokesCredentialsAgainstMissingHeaderNewIdAndApiPair()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"phonebox-gate-disconnect-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var cfgPath = Path.Combine(root, "config.json");
+        const string initialWifiKey = "wifi-key-0123456789abcdef0123456789abcdef";
+        const string webhookKey = "hook-key-0123456789abcdef0123456789abcdef";
+        const string usbKeyA = "usb-key-a-0123456789abcdef0123456789abcd";
+        const string usbKeyB = "usb-key-b-0123456789abcdef0123456789abcd";
+        var idA = "phoneA" + Guid.NewGuid().ToString("N")[..8];
+        var idB = "phoneB" + Guid.NewGuid().ToString("N")[..8];
+        File.WriteAllText(cfgPath, JsonSerializer.Serialize(new
+        {
+            lan = new { enabled = true, token = initialWifiKey, webhookToken = webhookKey },
+        }));
+
+        X509Certificate2? cert = null;
+        WebApplication? app = null;
+        HttpClient? http = null;
+        try
+        {
+            var store = new ConfigStore(cfgPath);
+            cert = Lan.Certificate(root);
+            int local = 0, usbPort = 0, wifiPort = 0;
+            UsbLink? usb = null;
+            for (var attempt = 0; ; attempt++)
+            {
+                (local, usbPort, wifiPort) = (UsbLink.FreeLoopbackPort(), UsbLink.FreeLoopbackPort(), UsbLink.FreeLoopbackPort());
+                if (local == usbPort || local == wifiPort || usbPort == wifiPort) continue;
+                var builder = WebApplication.CreateSlimBuilder();
+                builder.Logging.ClearProviders();
+                builder.WebHost.UseKestrelHttpsConfiguration();
+                builder.WebHost.ConfigureKestrel(k =>
+                {
+                    k.Listen(IPAddress.Loopback, local);
+                    k.Listen(IPAddress.Loopback, usbPort, l => l.UseHttps(cert));
+                    k.Listen(IPAddress.Loopback, wifiPort, l => l.UseHttps(cert));
+                });
+                builder.Services.AddSingleton(store);
+                var candidate = builder.Build();
+                usb = new UsbLink(usbPort, "pin");
+                usb.SetKey("serialA", usbKeyA);
+                usb.SetKey("serialB", usbKeyB);
+                var gate = new RequestGate(local, [$"http://127.0.0.1:{local}"], usb, wifiPort, store, _ => false, NullLogger.Instance);
+                candidate.UseRouting();
+                candidate.Use(gate.InvokeAsync);
+                candidate.MapGet("/api/state", () => Results.Ok(new { ok = true }));
+                candidate.MapPost("/api/notify", () => Results.Ok(new { ok = true }));
+                candidate.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) => Program.PairData(req, cfg, gate, usb.Port, cert, wifiPort));
+                try { await candidate.StartAsync(); app = candidate; break; }
+                catch (IOException) when (attempt < 5) { await candidate.DisposeAsync(); }
+            }
+
+            var thumbprint = cert.Thumbprint;
+            http = new HttpClient(new SocketsHttpHandler
+            {
+                UseProxy = false,
+                SslOptions = { RemoteCertificateValidationCallback = (_, c, _, _) => c is not null && c.GetCertHashString() == thumbprint },
+            });
+
+            async Task<HttpResponseMessage> Send(string url, string? bearer, string? deviceHeader, HttpMethod? method = null)
+            {
+                using var req = new HttpRequestMessage(method ?? HttpMethod.Get, url);
+                if (bearer is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                if (deviceHeader is not null) req.Headers.Add("X-PhoneBox-Device", deviceHeader);
+                return await http.SendAsync(req);
+            }
+
+            // Missing or malformed X-PhoneBox-Device on phone ports is refused, while local port and webhooks still work.
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/state", initialWifiKey, null))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/state", usbKeyA, null))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyA, null))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/state", initialWifiKey, "../bad"))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            using (var r = await Send($"http://127.0.0.1:{local}/api/state", null, null))
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/notify", webhookKey, null, HttpMethod.Post))
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+
+            // Both phones initially connect and can read /api/pair over USB.
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/state", initialWifiKey, idA))
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyA, idA))
+            {
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+                using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+                Assert.Equal(initialWifiKey, doc.RootElement.GetProperty("token").GetString());
+            }
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyB, idB))
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+
+            // Disconnect phone A: rotates the Wi-Fi key and forgets serialA.
+            var res = PhoneAccess.SetBlocked(store, idA, blocked: true, usb: usb);
+            Assert.Equal(200, res.Status);
+            var rotatedWifiKey = store.Get().Lan.Token!;
+            Assert.NotEqual(initialWifiKey, rotatedWifiKey);
+
+            // Phone A cannot get back in with its old Wi-Fi key or USB key, even with a missing or new random device header.
+            foreach (var device in new[] { idA, "rand" + Guid.NewGuid().ToString("N")[..8], null })
+            {
+                using var wifiAttempt = await Send($"https://127.0.0.1:{wifiPort}/api/state", initialWifiKey, device);
+                Assert.Equal(HttpStatusCode.Forbidden, wifiAttempt.StatusCode);
+
+                using var usbAttempt = await Send($"https://127.0.0.1:{usbPort}/api/state", usbKeyA, device);
+                Assert.NotEqual(HttpStatusCode.OK, usbAttempt.StatusCode);
+
+                using var pairAttempt = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyA, device);
+                Assert.NotEqual(HttpStatusCode.OK, pairAttempt.StatusCode);
+            }
+
+            // Phone A cannot even use the newly rotated Wi-Fi key with its blocked id.
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/state", rotatedWifiKey, idA))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+
+            // Phone B over USB was not disconnected and gets the newly rotated Wi-Fi key from /api/pair.
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyB, idB))
+            {
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+                using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+                Assert.Equal(rotatedWifiKey, doc.RootElement.GetProperty("token").GetString());
+            }
+            using (var r = await Send($"https://127.0.0.1:{wifiPort}/api/state", rotatedWifiKey, idB))
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+
+            // Even if a fresh UsbLink sees serialA after a restart, the first blocked /api/pair forgets serialA so a new-id retry fails too.
+            usb!.AllowDevice(idA);
+            usb.SetKey("serialA", usbKeyA);
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyA, idA))
+                Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            using (var r = await Send($"https://127.0.0.1:{usbPort}/api/pair", usbKeyA, "newidAfterRestart"))
+                Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        }
+        finally
+        {
+            PhoneRegistry.Remove(idA);
+            PhoneRegistry.Remove(idB);
+            http?.Dispose();
+            if (app is not null) { await app.StopAsync(); await app.DisposeAsync(); }
+            cert?.Dispose();
+            try { Directory.Delete(root, true); } catch (IOException) { }
         }
     }
 }

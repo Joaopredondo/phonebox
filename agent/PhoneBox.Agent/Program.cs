@@ -346,29 +346,19 @@ app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
 
-app.Map("/api/trackpad", TrackpadHandler.HandleEndpoint);
+app.Map("/api/trackpad", (HttpContext ctx, IHostApplicationLifetime life) =>
+{
+    var (port, https, method, path, origin, auth, deviceId) = (
+        ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method, ctx.Request.Path,
+        ctx.Request.Headers.Origin.ToString(), ctx.Request.Headers.Authorization.ToString(),
+        ctx.Request.Headers["X-PhoneBox-Device"].ToString());
+    bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
+    return TrackpadHandler.HandleEndpoint(ctx, StillAuthorized, life.ApplicationStopping);
+});
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
 // The phone calls this through the USB tunnel and stores everything it needs to connect over Wi-Fi.
-app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) =>
-{
-    var connection = req.HttpContext.Connection;
-    if (connection.LocalPort != usb.Port ||
-        !gate.PhoneAllowed(connection.LocalPort, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization))
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
-    var lan = cfg.Get().Lan;
-    if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
-    return Results.Json(new
-    {
-        enabled = true,
-        pc = Environment.MachineName,
-        port = lanCfg.Port,
-        token = lan.Token,
-        fingerprint = Lan.Fingerprint(lanCert),
-        hosts = Lan.Addresses(),
-        macs = WakeOnLan.LocalMacs(),
-    });
-});
+app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) => PairData(req, cfg, gate, usb.Port, lanCert, lanCfg.Port));
 
 // The MAC addresses of this computer's LAN adapters: the phone keeps them to wake this PC while the agent is not running.
 app.MapGet("/api/wake/macs", () => Results.Json(new { macs = WakeOnLan.LocalMacs() }));
@@ -1452,16 +1442,16 @@ static IResult PhoneAccessResponse(PhoneAccess.Result r, ConfigStore cfg) => r.S
     _ => Results.BadRequest(new { error = r.Error }),
 };
 
-app.MapPost("/api/phones/{id}/disconnect", (string id, HttpRequest req, ConfigStore cfg) =>
+app.MapPost("/api/phones/{id}/disconnect", (string id, HttpRequest req, ConfigStore cfg, UsbLink usbLink) =>
 {
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
-    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: true, expected), cfg);
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: true, expected, usbLink), cfg);
 });
 
-app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore cfg) =>
+app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore cfg, UsbLink usbLink) =>
 {
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
-    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected), cfg);
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
 app.MapGet("/api/art", (MediaMonitor media) =>
@@ -1878,6 +1868,28 @@ public partial class Program
     /// settings save. Taken before the icon store's own lock, never inside it (its cleanup reads the settings).
     /// </summary>
     internal static readonly Lock IconCommit = new();
+
+    internal static IResult PairData(HttpRequest req, ConfigStore cfg, RequestGate gate, int usbPort,
+        System.Security.Cryptography.X509Certificates.X509Certificate2? lanCert, int lanPort)
+    {
+        var connection = req.HttpContext.Connection;
+        if (connection.LocalPort != usbPort ||
+            !gate.PhoneAllowed(connection.LocalPort, req.IsHttps, req.Method, req.Path,
+                req.Headers.Origin.ToString(), req.Headers.Authorization, req.Headers["X-PhoneBox-Device"].ToString()))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        var lan = cfg.Get().Lan;
+        if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
+        return Results.Json(new
+        {
+            enabled = true,
+            pc = Environment.MachineName,
+            port = lanPort,
+            token = lan.Token,
+            fingerprint = Lan.Fingerprint(lanCert),
+            hosts = Lan.Addresses(),
+            macs = WakeOnLan.LocalMacs(),
+        });
+    }
 
     /// <summary>
     /// POST /api/pair/claim. Wi-Fi is checked again once the body has arrived, with the settings that answer the claim:
