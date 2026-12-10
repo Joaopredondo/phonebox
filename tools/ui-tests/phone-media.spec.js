@@ -346,3 +346,107 @@ test('the phone\'s volume is read from the bridge at most every few seconds, and
   await page.evaluate(async () => { const m = await import('/panel/main.js'); m.phoneVolume(10); m.phoneAudio(); });
   expect(await page.evaluate(() => window.__audioReads)).toBeLessThanOrEqual(2);
 });
+
+test('source "auto-phone" prefers the phone when both play and still lets the switch move to the computer', async ({ page }) => {
+  const pages = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [
+    { id: 'm', type: 'media', x: 0, y: 0, w: 12, h: 6, options: { source: 'auto-phone' } },
+  ] }];
+  await open(page, song(), pages);
+  await frame(page, mac());
+  const swap = page.locator('.m-swap').first();
+  await expect(swap).toBeVisible();
+  await expect(swap).toHaveClass(/phone/);
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+  await swap.click();
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await expect(swap).not.toHaveClass(/phone/);
+});
+
+test('the switch choice persists across a reload and across temporary absence of phone playback', async ({ page }) => {
+  await open(page, song());
+  await frame(page, mac());
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await page.locator('.m-swap').first().click();
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+
+  // phone player closes temporarily: falls back to the computer, then remembers the phone once it plays again
+  await phoneSays(page, null);
+  await expect(page.locator('.m-swap').first()).toBeHidden();
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await phoneSays(page, song({ title: 'Resumed phone song' }));
+  await expect(page.locator('.m-title').first()).toHaveText('Resumed phone song');
+  await expect(page.locator('.m-swap').first()).toHaveClass(/phone/);
+
+  // panel reloads: the stored choice still keeps the phone on screen while the computer plays
+  await page.reload();
+  await expect(page.locator('.m-title').first()).toBeVisible();
+  await page.evaluate(() => window.onAppPause(true));
+  await frame(page, mac());
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+});
+
+test('source "phone" and "pc" pin each widget independently on the same page', async ({ page }) => {
+  const pages = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [
+    { id: 'pc-card', type: 'media', x: 0, y: 0, w: 6, h: 6, options: { source: 'pc' } },
+    { id: 'phone-card', type: 'media', x: 6, y: 0, w: 6, h: 6, options: { source: 'phone' } },
+  ] }];
+  await open(page, song(), pages);
+  await frame(page, mac());
+  const cards = page.locator('.w-media');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Mac song');
+  await expect(cards.nth(0).locator('.m-swap')).toBeHidden();
+  await expect(cards.nth(1).locator('.m-title')).toHaveText('Phone song');
+  await expect(cards.nth(1).locator('.m-swap')).toBeHidden();
+
+  // tapping next on the phone card drives the phone, not the PC
+  await cards.nth(1).locator('[data-media="next"]').click();
+  expect(await page.evaluate(() => window.__calls.map((c) => c[0]))).toEqual(['next']);
+
+  // when the phone stops, the phone card stays empty instead of falling back to the PC song
+  await phoneSays(page, null);
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Mac song');
+  await expect(cards.nth(1).locator('.m-title')).toHaveText('Nothing playing');
+});
+
+test('source "phone" stays free of the offline overlay even when nothing plays on the phone', async ({ page }) => {
+  const pages = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [
+    { id: 'phone-card', type: 'media', x: 0, y: 0, w: 12, h: 6, options: { source: 'phone' } },
+  ] }];
+  await computerOff(page);
+  await open(page, null, pages);
+  // simulate a phone that already cached its configured layout before the computer went offline
+  await page.evaluate((p) => {
+    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || '{}');
+    localStorage.setItem('cfg', JSON.stringify({ ...cfg, pages: p }));
+  }, pages);
+  await page.reload();
+  await expect(page.locator('.w-media.phone-song')).toHaveCount(1);
+  await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('body')).toHaveClass(/offline/);
+  await expect(page.locator('.offline-msg').first()).toBeHidden();
+  await expect(page.locator('.m-title').first()).toHaveText('Nothing playing');
+});
+
+test('Now playing saves the Source option in settings', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      display: { language: 'en' }, rules: [], shortcuts: [],
+      pages: [{ id: 'media-page', title: 'Media', enabled: true, widgets: [
+        { id: 'm1', type: 'media', x: 0, y: 0, w: 6, h: 4 },
+      ] }],
+    }));
+  });
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg && cfg.pages?.[0]?.id === 'media-page');
+  await page.evaluate(() => { selWidget = 0; renderInspector(); });
+  const sourceSelect = page.locator('#inspector .field', { hasText: 'Source' }).locator('select');
+  await expect(sourceSelect).toHaveValue('auto');
+  await expect(sourceSelect.locator('option')).toHaveText(['Auto (computer first)', 'Auto (phone first)', 'Phone only', 'Computer only']);
+  await sourceSelect.selectOption('auto-phone');
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.source);
+  expect(saved).toBe('auto-phone');
+});

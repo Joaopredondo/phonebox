@@ -81,7 +81,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'launchApp', 'updateApp'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -1275,17 +1275,18 @@ const sameSong = (a, b) => a.title === b.title && a.app === b.app && a.artist ==
 const PLAY_HOLD_MS = 2500;
 /** Play/pause was tapped: the button switches now and holds that state while the player catches up (see mediaFrom).
  * Returns the hold, for endPlayHold, or 0 when there is no song to switch. */
-export function tapPlayPause() {
-  if (!media) return 0;
+export function tapPlayPause(target = media) {
+  const tr = target?.phone ? phoneTrack : (target ? agentTrack : media);
+  if (!tr) return 0;
   const now = performance.now();
   // what the player last reported, its state and its position: a tap while a hold is pending keeps the one the hold
   // has, also just after its deadline (it is cleared 50 ms later), so a tapped state is never taken for a reported one
-  const real = media.playHold && media.playReal ? media.playReal : { playing: !!media.playing, posMs: media.posMs, at: media.at };
-  media.posMs = mediaPosMs(media, now);
-  media.playing = !media.playing;
-  media.at = now;
-  media.playReal = real;
-  const hold = media.playHold = now + PLAY_HOLD_MS;
+  const real = tr.playHold && tr.playReal ? tr.playReal : { playing: !!tr.playing, posMs: tr.posMs, at: tr.at };
+  tr.posMs = mediaPosMs(tr, now);
+  tr.playing = !tr.playing;
+  tr.at = now;
+  tr.playReal = real;
+  const hold = tr.playHold = now + PLAY_HOLD_MS;
   // a reading may never follow (the phone's own player reports only changes): the hold must end by itself
   setTimeout(() => endPlayHold(hold), PLAY_HOLD_MS + 50);
   return hold;
@@ -1294,29 +1295,32 @@ const SEEK_HOLD_MS = 2500;
 /** The user moved the song to [ms]: shown at once and held until the player's readings have it (see mediaFrom). The
  * seek is kept apart from playReal, the reported state a pending play/pause hold falls back to: endPlayHold takes
  * whichever of the two is newer, so a report from before the seek never moves the song back. */
-export function seekMedia(ms) {
-  if (!media) return;
+export function seekMedia(ms, target = media) {
+  const tr = target?.phone ? phoneTrack : (target ? agentTrack : media);
+  if (!tr) return;
   const now = performance.now();
-  media.posMs = ms;
-  media.at = now;
-  media.hold = now + SEEK_HOLD_MS;
-  media.seek = { posMs: ms, at: now };
+  tr.posMs = ms;
+  tr.at = now;
+  tr.hold = now + SEEK_HOLD_MS;
+  tr.seek = { posMs: ms, at: now };
 }
 // where the last seek put [m], counted on in the state the player reported (a paused song stays where it was moved to)
 const seekPosMs = (m, playing, now) => mediaPosMs({ ...m, playing, posMs: m.seek.posMs, at: m.seek.at }, now);
 /** Ends [hold] and shows the state the player last reported; nothing if a newer tap or a reading that agreed ended it. */
 export function endPlayHold(hold) {
-  if (!hold || media?.playHold !== hold) return;
-  media.playHold = 0;
-  const real = media.playReal;
-  media.playReal = null;
+  if (!hold) return;
+  const tr = agentTrack?.playHold === hold ? agentTrack : (phoneTrack?.playHold === hold ? phoneTrack : (media?.playHold === hold ? media : null));
+  if (!tr) return;
+  tr.playHold = 0;
+  const real = tr.playReal;
+  tr.playReal = null;
   if (real) {
     // counted from the player's own report, not from the tapped state: a paused song stays where it paused. A seek
     // made after that report is newer, and the song stays where it was moved to.
     const now = performance.now();
-    media.posMs = media.seek && media.seek.at > real.at ? seekPosMs(media, real.playing, now) : mediaPosMs({ ...media, ...real }, now);
-    media.playing = real.playing;
-    media.at = now;
+    tr.posMs = tr.seek && tr.seek.at > real.at ? seekPosMs(tr, real.playing, now) : mediaPosMs({ ...tr, ...real }, now);
+    tr.playing = real.playing;
+    tr.at = now;
   }
   emit('state');
 }
@@ -1356,52 +1360,96 @@ export function mediaFrom(prev, m) {
   if (Math.abs(off) < 1500) return { ...next, posMs: shown + off * 0.3, at: now };
   return next;
 }
-// The phone's own music (Android's media sessions, read by the app; it never leaves the phone). It is shown only while the
-// computer plays nothing, so a song on the computer always wins; its buttons then go to the phone, not the agent.
+// The phone's own music (Android's media sessions, read by the app; it never leaves the phone). Each Now playing widget
+// decides via its `source` option (`auto`, `auto-phone`, `phone`, `pc`) which side to follow; both smoothed tracks are
+// kept independently so switching sides or mounting two widgets never disturbs the other source's timeline or holds.
 // D.state.media stays the agent's own reading: the whole of D.state is handed to Custom HTML widgets, and the phone's song must
-// not reach their scripts. The widgets read the merged song from `media` (below), which is only for the panel's own code.
+// not reach their scripts.
 let agentMedia = null;   // what the agent said last
-let agentAt = 0;         // when that was true (its age counted in), so it can be counted on without taking it for a new reading
+let agentTrack = null;   // smoothed agent track (retains timeline & optimistic play/seek holds)
 let phoneMedia = null;   // what the phone plays (the app's media object, with phone: true), or null
-let phoneAt = 0;         // when it arrived: its position was true then, and is counted on from there
+let phoneTrack = null;   // smoothed phone track (retains timeline & optimistic play/seek holds)
 let phoneJson = 'null';  // the last message from the phone, to tell a repeat from a change
 let phoneMediaRead = false;
-// the phone's song with its position counted up to now, so every state frame (each second) restates it without a jump back
-const phoneNow = (both) => ({ ...phoneMedia, posMs: mediaPosMs({ ...phoneMedia, at: phoneAt }), ageMs: 0, both });
-// the agent's last song counted up to now: used when the phone changed and the agent has said nothing new (not a fresh sample)
-const agentNow = (both) => (agentMedia ? { ...agentMedia, posMs: mediaPosMs({ ...agentMedia, at: agentAt }), ageMs: 0, both } : null);
-// While the phone has a song the widget offers a switch (computer | phone), so one can look at, or go back to, the computer even
-// when it plays nothing. Without a choice the one that plays is shown (the computer's first when both play); when neither plays
-// the one that was shown stays shown (Play then starts that one). A tap picks one and keeps it until the phone has no song
-// left, and then the next time it has one the widget starts by itself again.
-let mediaChoice = null; // 'phone' | 'mac' | null
-let lastShown = 'mac';  // which side the widget showed last
-export let swapOn = false;    // the switch is shown
-export let swapPhone = false; // and it points at the phone's side
-export const setMediaChoice = (choice) => { mediaChoice = choice === 'phone' ? 'phone' : 'mac'; setMediaState(agentMedia, false); };
-/** The song the widgets show. [fresh]: [fromAgentState] is a new reading of the agent's; else the last one is counted on. */
+const MEDIA_CHOICE_KEY = 'pb-media-choice';
+function readChoiceMap() {
+  try {
+    const raw = localStorage.getItem(MEDIA_CHOICE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) { return {}; }
+}
+function readMediaChoice(widgetKey = '') {
+  const map = readChoiceMap();
+  const v = widgetKey ? (map[widgetKey] || map['']) : map[''];
+  return v === 'phone' || v === 'mac' ? v : null;
+}
+function writeMediaChoice(widgetKey, choice) {
+  try {
+    const map = readChoiceMap();
+    map[widgetKey || ''] = choice;
+    localStorage.setItem(MEDIA_CHOICE_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+function ensurePhoneMediaRead() {
+  if (phoneMediaRead) return;
+  phoneMediaRead = true;
+  try {
+    const j = bridge?.phoneMedia?.();
+    if (j && j !== 'null') {
+      phoneMedia = JSON.parse(j);
+      phoneJson = j;
+      phoneTrack = mediaFrom(null, { ...phoneMedia, ageMs: 0 });
+    }
+  } catch (_) {}
+}
+// While the phone has a song an Auto widget offers a switch (computer | phone), so one can look at, or go back to,
+// either side. A tap persists that widget's choice in localStorage so it survives reloads and temporary pauses.
+let mediaChoice = null; // 'phone' | 'mac' | null (default/shared choice for module-level `media`)
+const lastShownByKey = new Map(); // widgetKey -> 'phone' | 'mac'
+export let swapOn = false;    // the switch is shown (for default resolution)
+export let swapPhone = false; // and it points at the phone's side (for default resolution)
+export const setMediaChoice = (choice, widgetKey = '') => {
+  const next = choice === 'phone' ? 'phone' : 'mac';
+  mediaChoice = next;
+  writeMediaChoice(widgetKey, next);
+  setMediaState(agentMedia, false);
+};
+/** Resolves which track and swap state a Now playing widget should show for its configured [source] and [widgetKey]. */
+export function resolveMedia(source = 'auto', widgetKey = '') {
+  ensurePhoneMediaRead();
+  const mode = source === 'auto-phone' || source === 'phone' || source === 'pc' ? source : 'auto';
+  if (mode === 'pc') return { media: agentTrack, swapOn: false, swapPhone: false };
+  if (mode === 'phone') return { media: phoneTrack, swapOn: false, swapPhone: false };
+  const choice = readMediaChoice(widgetKey) || (widgetKey ? null : mediaChoice);
+  const both = !!(phoneTrack && agentTrack);
+  let out;
+  if (phoneTrack && choice) out = choice === 'phone' ? phoneTrack : agentTrack;
+  else if (mode === 'auto-phone') {
+    if (phoneTrack?.playing) out = phoneTrack;
+    else if (agentTrack?.playing) out = agentTrack;
+    else if (both) out = (lastShownByKey.get(widgetKey) || 'phone') === 'mac' ? agentTrack : phoneTrack;
+    else out = phoneTrack || agentTrack;
+  } else {
+    if (agentTrack?.playing) out = agentTrack;
+    else if (phoneTrack?.playing) out = phoneTrack;
+    else if (both) out = (lastShownByKey.get(widgetKey) || 'mac') === 'phone' ? phoneTrack : agentTrack;
+    else out = phoneTrack || agentTrack;
+  }
+  if (out) lastShownByKey.set(widgetKey, out.phone ? 'phone' : 'mac');
+  return { media: out || null, swapOn: !!phoneTrack, swapPhone: !!out?.phone };
+}
+/** Updates the agent's track when [fresh] is true and returns the default resolved track for module-level consumers. */
 export function effectiveMedia(fromAgentState, fresh = true) {
   if (fresh) {
     agentMedia = fromAgentState || null;
-    if (agentMedia) agentAt = mediaSampleAt(agentMedia);
+    agentTrack = mediaFrom(agentTrack, agentMedia);
   }
-  if (!phoneMediaRead) {
-    phoneMediaRead = true;
-    try { const j = bridge?.phoneMedia?.(); if (j && j !== 'null') { phoneMedia = JSON.parse(j); phoneAt = performance.now(); phoneJson = j; } } catch (_) {}
-  }
-  if (!phoneMedia) mediaChoice = null;
-  const both = !!(phoneMedia && agentMedia);
-  const computers = () => (fresh ? (both ? { ...agentMedia, both: true } : agentMedia) : agentNow(both));
-  let out;
-  if (phoneMedia && mediaChoice) out = mediaChoice === 'phone' ? phoneNow(true) : computers();
-  else if (agentMedia?.playing) out = computers();
-  else if (phoneMedia?.playing) out = phoneNow(both);
-  else if (both) out = lastShown === 'phone' ? phoneNow(true) : computers(); // neither plays: what was shown stays
-  else out = phoneMedia ? phoneNow(false) : computers();
-  if (out) lastShown = out.phone ? 'phone' : 'mac';
-  swapOn = !!phoneMedia;
-  swapPhone = !!out?.phone;
-  return out;
+  const r = resolveMedia('auto', '');
+  swapOn = r.swapOn;
+  swapPhone = r.swapPhone;
+  return r.media;
 }
 export const phoneMediaControl = (action, ms) => { try { return !!bridge?.phoneMediaControl?.(action, ms || 0); } catch (_) { return false; } };
 // the volume row follows the song shown: the phone's own media volume for the phone's song, the computer's otherwise
@@ -1421,19 +1469,20 @@ window.onPhoneMedia = (json) => {
   const next = json && json !== 'null' ? json : 'null';
   if (phoneMediaRead && next === phoneJson) return; // the same message again (null after null, with the switch off): nothing to do
   phoneJson = next;
+  const hadPhone = !!phoneTrack;
   try { phoneMedia = next === 'null' ? null : JSON.parse(next); } catch (_) { phoneMedia = null; }
-  phoneAt = performance.now();
+  phoneTrack = phoneMedia ? mediaFrom(phoneTrack, { ...phoneMedia, ageMs: 0 }) : null;
   phoneMediaRead = true;
   const wasPhone = !!media?.phone, wasSwap = swapOn;
   const shown = effectiveMedia(agentMedia, false);
-  // the computer's song stays what is shown and nothing about the switch changed: no redraw, and no old agent sample taken for a new one
-  if (!shown?.phone && !wasPhone && swapOn === wasSwap) return;
-  media = mediaFrom(media, shown);
+  // nothing on the phone before or now, and the computer's song stays shown: no redraw needed
+  if (!phoneTrack && !hadPhone && !shown?.phone && !wasPhone && swapOn === wasSwap) return;
+  media = shown;
   emit('state');
 };
 export const setMediaState = (m, fresh = true) => {
   if (fresh && D.state) D.state.media = m || null; // the agent's own reading, never the phone's
-  media = mediaFrom(media, effectiveMedia(m, fresh));
+  media = effectiveMedia(m, fresh);
   emit('state');
 };
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
@@ -3246,6 +3295,12 @@ export function openOverview() {
   const ob = $('ovBridge');
   ob.hidden = PREVIEW || !bridge?.openBridge || cfg.bridge?.supported !== true;
   ob.replaceChildren(icon('smartphone', 'm'), t('s.bridge.title'));
+  // the phone's own music setting works locally on Android without a Mac bridge: offer it on Windows, Linux and offline
+  const opm = $('ovPhoneMedia');
+  if (opm) {
+    opm.hidden = PREVIEW || !bridge?.openPhoneMedia || cfg.bridge?.supported === true;
+    opm.replaceChildren(icon('music-2', 'm'), t('panel.phoneMusic'));
+  }
   // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
   const oc = $('ovConn');
   oc.hidden = PREVIEW || !bridge?.connectionSettings;
@@ -3279,6 +3334,7 @@ $('ovAod').addEventListener('click', (e) => { e.stopPropagation(); haptic(); set
 $('nAodExit').addEventListener('click', (e) => { e.stopPropagation(); setAod(false); });
 document.body.classList.toggle('aod', aodOn);
 $('ovBridge').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openBridge?.(); });
+if ($('ovPhoneMedia')) $('ovPhoneMedia').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openPhoneMedia?.(); });
 $('ovConn').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.connectionSettings?.(); });
 
 let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
@@ -4417,7 +4473,7 @@ export function applyState(s, replayGen = null) {
   if (!fresh) return replayGen === evGen;
   const shownMedia = effectiveMedia(s.media); // s.media stays the agent's own reading (see above)
   D.state = s;
-  media = mediaFrom(media, shownMedia);
+  media = shownMedia;
   setOnline(true);
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
   if (s.pushVersion !== undefined && s.pushVersion !== pushVersion) loadPush();
