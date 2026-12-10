@@ -291,11 +291,12 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     /// </summary>
     private static byte[]? TryReadIcon(string path)
     {
-        // Skip non-file paths: theme icons (e.g., "notification-message"), file:// URIs, etc.
+        // Skip non-file paths: file:// URIs and theme icon names (e.g., "notification-message") are not rooted paths.
+        // Path.IsPathRooted accepts both "/usr/share/..." (Linux) and "C:\..." (Windows), which a ":"-based check would misclassify.
         if (path.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
             return null;
-        if (path.Contains(":", StringComparison.OrdinalIgnoreCase) && !path.Contains("/"))
-            return null; // Theme icon name like "notification-message"
+        if (!Path.IsPathRooted(path))
+            return null; // Theme icon name, not a file path
 
         try
         {

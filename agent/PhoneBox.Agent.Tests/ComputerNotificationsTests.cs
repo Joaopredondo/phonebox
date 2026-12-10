@@ -237,7 +237,7 @@ public class ComputerNotificationsTests
         var events = push.Since(0);
         Assert.Single(events);
         var data = events[0].Data!.Value;
-        Assert.Equal(2000, data.GetProperty("text").GetString().Length);
+        Assert.Equal(2000, data.GetProperty("text").GetString()!.Length);
     }
 
     [Fact]
@@ -601,8 +601,8 @@ public class ComputerNotificationsTests
         var events = push.Since(0);
         Assert.Single(events);
         var data = events[0].Data!.Value;
-        Assert.NotNull(data.GetProperty("icon").GetString());
         var iconBase64 = data.GetProperty("icon").GetString();
+        Assert.NotNull(iconBase64);
         var decoded = Convert.FromBase64String(iconBase64);
         Assert.Equal(pngBytes, decoded);
 
@@ -639,7 +639,7 @@ internal sealed class MockLogger<T> : ILogger<T>
 {
     private readonly List<string> _messages = new();
 
-    public IDisposable? BeginScope<TState>(TState state) => null;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
     public bool IsEnabled(LogLevel logLevel) => true;
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
