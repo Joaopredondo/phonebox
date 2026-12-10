@@ -251,6 +251,13 @@ public sealed class AgentConfig
     public bool ShowOllamaQuota() => ShowProviderQuota("ollama");
 
     /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Cline quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Cline, or a Quota ring set to Cline.
+    /// Cline is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowClineQuota() => ShowProviderQuota("cline");
+
+    /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
     /// widget, or a Clock with its status line, whose providers include Vibe, or a Quota ring set to Vibe.
     /// Vibe is in the default provider list, so this is on by default when a page shows it.
@@ -1396,7 +1403,7 @@ public sealed partial class ConfigStore(string path)
         c.CodexBar ??= new();
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
         // cb_opencode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode").Distinct().ToArray();
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "cline").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();

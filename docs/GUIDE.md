@@ -295,6 +295,8 @@ the billing period, and the dollars left next to the name; legacy plans show the
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
 
+**Cline quotas** are off by default. They use the sign-in of the Cline CLI on this computer (`cline auth`), so sign in with the CLI first; PhoneBox reads the token from the CLI's own settings file (`~/.cline/data/settings/providers.json` by default; `CLINE_DATA_DIR` and `CLINE_DIR` override that folder) without refreshing it. Tick **Cline** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) to ask `api.cline.bot` for the balance every 5 minutes, only while an enabled page shows Cline quotas. The card shows the dollars left and the name of the plan. The token is never written to the log or sent to the phone.
+
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
 account-wide limits through `codex app-server` even when no Codex session is active. It runs every few minutes while
