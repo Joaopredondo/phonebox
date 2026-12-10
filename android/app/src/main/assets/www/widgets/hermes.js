@@ -44,14 +44,8 @@ function wantedBoards(o, boards) {
 W['hermes-office'] = {
   needs: ['work', 'tick'],
   create(box, { o }) {
-    const root = h('div', 'w-hermes-office');
-    box.append(root);
-
     box.style.setProperty('--c', '#a78bfa');
-    let frame = null;
     let lastKey = '';
-    let list = null;
-    let ageEls = [];
 
     const head = h('div', 'w-head', h('span', 's-label', t('w.hermes.title')), h('span', 'w-sum'));
     const sum = head.querySelector('.w-sum');
@@ -64,7 +58,9 @@ W['hermes-office'] = {
       return (w >= 640 && hg >= 340) ? 'office' : 'cards';
     };
     const wantsTitles = (frame) => {
-      if (o.tasks === 'titles') return true;
+      // Both the setting and the phone-side switch have to allow titles: the setting alone would promise text the
+      // agent never sends, and the board would then draw empty rows.
+      if (o.tasks === 'titles') return !!frame?.titles;
       if (o.tasks === 'counts') return false;
       // auto
       return !!frame?.titles;
@@ -144,17 +140,19 @@ W['hermes-office'] = {
       const hg = box.clientHeight || 0;
       const f = D.work?.hermes || null;
       const hasFrame = D.work != null;
-      const key = JSON.stringify([f, w, hg, o.show, o.view, o.tasks, o.rows, (o.boards || []).join(',')]);
+      // The minute is part of the key so the relative ages ("3 min ago") refresh on the tick even when nothing else
+      // changed, and `hasFrame` so "Loading" gives way once the first frame lands.
+      const minute = Math.floor(Date.now() / 60000);
+      const key = JSON.stringify([hasFrame, f, w, hg, o.show, o.view, o.tasks, o.rows, (o.boards || []).join(','), minute]);
       if (key === lastKey) return;
       lastKey = key;
 
-      root.replaceChildren();
-      ageEls = [];
+      sum.textContent = '';
 
-      if (!hasFrame) { root.append(h('div', 'empty', t('w.loading'))); return; }
-      if (!f) { return; }
+      if (!hasFrame) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!f) { box.replaceChildren(); return; }
 
-      root.append(head, body);
+      box.replaceChildren(head, body);
       body.replaceChildren();
 
       const agentsAll = f.agents || [];
@@ -215,14 +213,7 @@ W['hermes-office'] = {
         for (const b of boardsAll) sec.append(boardCard(b, view, titles));
         body.append(sec);
       }
-
-      // fit to height: hide trailing items whole
-      const items = [...body.querySelectorAll('.hm-agent, .hm-row, .hm-board, .hm-task')];
-      // simple: reduce opacity? We'll leave grid overflow to CSS scroll.
-      list = body;
     };
-    const load = () => Promise.resolve();
-    const tick = (async () => { render(); });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { lastKey = ''; render(); }) : null;
     ro?.observe(box);
 

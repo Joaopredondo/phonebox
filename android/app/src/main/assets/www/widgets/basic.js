@@ -1218,10 +1218,10 @@ W.sessions = {
       document.body.append(backdrop);
       close.focus();
       document.addEventListener('keydown', onKey);
-      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
+      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, misses: 0, dismiss };
     };
     return {
-      update() {
+      update(kind) {
         const sessions = D.work?.sessions;
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
@@ -1307,9 +1307,19 @@ W.sessions = {
         // removed (title sharing turned off) closes the dialog instead of keeping the stale title
         if (openDetail) {
           const s = sessions.find((x) => x.id === openDetail.id);
-          if (!s) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+          if (!s) {
+            // A tool can leave a session out of one refresh while it rewrites its file (Claude discovery does).
+            // Keep the dialog, its conversation poll and its scroll position through that, and close it only when a
+            // later work frame still has no such session: that is a removal or the sharing switch going off.
+            if (kind === 'work') openDetail.misses += 1;
+            if (openDetail.misses > 1) { const d = openDetail; openDetail = null; d.dismiss(); }
+          } else if (openDetail.hadTitle && !s.title) {
+            const d = openDetail; openDetail = null; d.dismiss();
+          } else {
+            openDetail.misses = 0;
+            openDetail.titleEl.textContent = titleOf(s);
+            openDetail.hadTitle = !!s.title;
+          }
         }
       },
     };

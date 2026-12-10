@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 
 namespace PhoneBox.Agent;
 
@@ -31,7 +30,7 @@ public static class HermesOffice
         if (!config.Office) return null;
         var root = home ?? SessionMonitor.HermesHome();
         var limit = config.TaskLimit <= 0 ? DefaultTaskLimit : Math.Clamp(config.TaskLimit, 1, 200);
-    var key = root + "|" + (config.ShareTaskTitles ? "titles" : "counts") + "|" + limit;
+        var key = root + "|" + (config.ShareTaskTitles ? "titles" : "counts") + "|" + limit;
         lock (Gate)
         {
             var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -56,7 +55,11 @@ public static class HermesOffice
         var profileDir = Path.Combine(home, "profiles");
         if (Directory.Exists(profileDir))
         {
-            foreach (var dir in Directory.EnumerateDirectories(profileDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            // Enumerating can fail on a directory it cannot list, which must not cost the other sources.
+            string[] dirs;
+            try { dirs = [.. Directory.EnumerateDirectories(profileDir)]; }
+            catch (Exception) { dirs = []; }
+            foreach (var dir in dirs.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             {
                 var name = Path.GetFileName(dir);
                 var db = Path.Combine(dir, "state.db");
@@ -88,7 +91,7 @@ public static class HermesOffice
         var names = new List<string>();
         try
         {
-            using var c = Open(db);
+            using var c = SessionMonitor.OpenHermesStore(db, 3);
             using var cmd = c.CreateCommand();
             cmd.CommandText = "SELECT DISTINCT profile_name FROM sessions WHERE profile_name IS NOT NULL AND profile_name <> '';";
             using var r = cmd.ExecuteReader();
@@ -111,7 +114,7 @@ public static class HermesOffice
         string? model = null;
         try
         {
-            using var c = Open(db);
+            using var c = SessionMonitor.OpenHermesStore(db, 3);
             using (var sum = c.CreateCommand())
             {
                 sum.CommandText = $"""
@@ -166,7 +169,11 @@ public static class HermesOffice
         var boards = new List<HermesOfficeBoard>();
         var dir = Path.Combine(home, "kanban", "boards");
         if (!Directory.Exists(dir)) return boards;
-        foreach (var board in Directory.EnumerateDirectories(dir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+        // Same as the profiles: an unlistable boards directory leaves the agents in place.
+        string[] dirs;
+        try { dirs = [.. Directory.EnumerateDirectories(dir)]; }
+        catch (Exception) { return boards; }
+        foreach (var board in dirs.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
         {
             var db = Path.Combine(board, "kanban.db");
             if (!File.Exists(db)) continue;
@@ -174,7 +181,7 @@ public static class HermesOffice
             var (name, icon, color) = BoardMeta(Path.Combine(board, "board.json"), slug);
             try
             {
-                using var c = Open(db);
+                using var c = SessionMonitor.OpenHermesStore(db, 3);
                 var counts = new Dictionary<string, int>(StringComparer.Ordinal);
                 using (var cmd = c.CreateCommand())
                 {
@@ -248,24 +255,6 @@ public static class HermesOffice
             return true;
         }
         catch (Exception) { return false; }
-    }
-
-    private static SqliteConnection Open(string db)
-    {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = db,
-            Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Private,
-            Pooling = false,
-            DefaultTimeout = 3,
-        }.ToString());
-        connection.Open();
-        using var readOnly = connection.CreateCommand();
-        // the store belongs to Hermes: this handle must never write, migrate or checkpoint it
-        readOnly.CommandText = "PRAGMA query_only = 1;";
-        readOnly.ExecuteNonQuery();
-        return connection;
     }
 
     private static string? Str(JsonElement e, string name) =>

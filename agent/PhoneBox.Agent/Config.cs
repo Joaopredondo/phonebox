@@ -2150,7 +2150,6 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
     }
 }
 
-/// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
 /// <summary>Reads the Hermes kanban task cap (1-200); a malformed value falls back to 24.</summary>
 internal sealed class HermesTaskLimitJsonConverter : JsonConverter<int>
 {
@@ -2165,6 +2164,7 @@ internal sealed class HermesTaskLimitJsonConverter : JsonConverter<int>
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
+/// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
 internal sealed class HermesSectionJsonConverter : JsonConverter<HermesConfig>
 {
     public override bool HandleNull => true;
