@@ -988,7 +988,6 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cal-d.today { background: rgb(var(--ambient)); color: #06080b; font-weight: 700; }
 .w-calendar .w-title { align-items: center; gap: 2px; }
 .cal-nav { flex: none; border: 0; padding: 0; width: 2.4em; height: 2em; margin: -.4em 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 1.5em; line-height: 1; }
-[dir="rtl"] .cal-nav { transform: scaleX(-1); }
 .cal-nav:active { background: rgba(255, 255, 255, .12); }
 .cal-month { overflow: hidden; text-overflow: ellipsis; }
 .cal-month.away { color: rgb(var(--ambient)); }
@@ -2601,7 +2600,6 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 .w-lyrics:not(.timed):not(.plain) .ly-note { margin: auto; }
 .ly-credit { position: absolute; right: 10px; top: 9px; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
 [dir="rtl"] .ly-credit { right: auto; left: 10px; }
-[dir="rtl"] .dc-pickrow > small { display: inline-block; transform: scaleX(-1); }
 
 /* llama-swap widget: the local LLM router's loaded models, the requests in flight, and usage */
 .w-llama-swap { padding: 10px 12px; display: flex; flex-direction: column; }

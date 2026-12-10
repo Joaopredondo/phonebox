@@ -107,4 +107,3 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 .spl-tabs{display:flex;gap:6px;margin-bottom:6px;flex:none}.spl-tabs .deck-button{flex:1;min-height:34px;padding:5px 8px}.spl-back{gap:6px}.spl-arrow{font-size:22px;line-height:1;width:16px;flex:none}.control-deck .deck-button.spl-more{min-height:38px;flex:none}
 [dir="rtl"] .radio-carousel,[dir="rtl"] .deck-trackpad{direction:ltr}
 [dir="rtl"] .radio-carousel .radio-card,[dir="rtl"] .deck-trackpad-surface{direction:rtl}
-[dir="rtl"] .spl-arrow{display:inline-block;transform:scaleX(-1)}
