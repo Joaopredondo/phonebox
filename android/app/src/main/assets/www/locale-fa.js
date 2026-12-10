@@ -1533,7 +1533,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "ECB reference rates with the daily change and a 30-day trend.": "نرخ‌های مرجع بانک مرکزی اروپا (ECB) همراه با تغییر روزانه و روند ۳۰ روزه.",
       "EUR": "EUR",
       "Edge scroll bar": "نوار پیمایش کناری",
-      "Emergency mute": "بی‌صتاسازی اضطراری",
+      "Emergency mute": "بی‌صداسازی اضطراری",
       "Enabled": "فعال",
       "Entities": "موجودیت‌ها",
       "Entity ids (comma-separated), e.g. light.desk, sensor.office_temperature": "شناسه‌های موجودیت (جداشده با کاما)، مثلاً light.desk, sensor.office_temperature",
