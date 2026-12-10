@@ -77,8 +77,10 @@ const id = new URLSearchParams(location.search).get('id') || '';
 const ASK_MS = 1000;      // how often to ask while no widget wants the tab
 const MAX_WIDTH = 1280;   // the same cap as a camera's pictures (CameraFeeds.Arguments)
 const SEND_MS = 5000;     // a request to the agent that takes longer is given up, so the next one can go
+const RATE_MS = 5000;     // how often a share looks again at this camera's pictures a second in the settings
 let fps = 5, stream = null, track = null, grabber = null, label = '';
 let wanted = false, busy = false, lastAsk = 0, problem = '';
+let lastRate = 0, reading = false, pace = 0; // pace: the ticker's interval now (0 = stopped)
 // one number per share: a picture or an answer that belongs to an earlier share (stopped meanwhile) is dropped
 let session = 0;
 let pending = null; // the request on its way, cancelled by Stop
@@ -151,9 +153,28 @@ async function picture() {
   return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.75));
 }
 
+// The worker's interval for the current rate, set again only when it changed
+function tick(ms) {
+  if (ms === pace) return;
+  pace = ms;
+  ticker.postMessage(ms);
+}
+
+// Reads the rate again while a share goes on, so a change saved in the settings is followed without choosing again
+function followRate(mine) {
+  if (reading) return;
+  reading = true; lastRate = Date.now();
+  readRate().finally(() => {
+    reading = false;
+    if (mine === session && track) tick(Math.round(1000 / fps));
+  });
+}
+
 async function beat() {
-  if (!track || busy) return;
+  if (!track) return;
   const now = Date.now();
+  if (now - lastRate >= RATE_MS) followRate(session);
+  if (busy) return;
   if (!wanted && now - lastAsk < ASK_MS) return;
   const mine = session;
   busy = true; lastAsk = now;
@@ -178,7 +199,7 @@ ticker.onmessage = () => { beat(); };
 
 function stop() {
   session++;
-  ticker.postMessage(0);
+  tick(0);
   pending?.abort(); pending = null; busy = false; // a request still on its way must not hold up the next share
   stream?.getTracks().forEach((x) => x.stop());
   stream = track = grabber = null; wanted = false; label = '';
@@ -217,11 +238,10 @@ $('choose').onclick = async () => {
   showCrop();
   $('preview').play().catch(() => {});
   $('stop').disabled = false;
-  ticker.postMessage(Math.round(1000 / fps));
+  tick(Math.round(1000 / fps));
+  lastRate = 0; // the rate may have changed in the settings since this page opened: the first beat reads it again
   say();
   beat();
-  const mine = session; // the rate may have changed in the settings since this page opened
-  readRate().then(() => { if (mine === session && track) ticker.postMessage(Math.round(1000 / fps)); });
 };
 readRate();
 $('stop').onclick = stop;
