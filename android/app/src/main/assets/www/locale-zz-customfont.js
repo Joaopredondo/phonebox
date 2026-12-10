@@ -477,5 +477,17 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Custom font": "自訂字型"
     }
+  },
+  "fa": {
+    "strings": {
+      "s.display.customFontUpload": "انتخاب فایل فونت…",
+      "s.display.customFontHint": "فایل فونت TTF، OTF یا WOFF2 خودتان (حداکثر ۴ مگابایت). بلافاصله ذخیره می‌شود و در هر جا که فونت روی «فونت سفارشی» باشد استفاده می‌گردد. فونت متغیر همه وزن‌هایش را می‌آورد؛ در غیر این صورت ضخیم از همان یک وزن ترسیم می‌شود.",
+      "s.display.customFontNone": "هنوز فایل فونتی نیست: فونت اصلی استفاده می‌شود.",
+      "s.display.customFontSaved": "فونت ذخیره شد.",
+      "s.display.customFontRemoved": "فونت حذف شد."
+    },
+    "catalog": {
+      "Custom font": "فونت سفارشی"
+    }
   }
 }));

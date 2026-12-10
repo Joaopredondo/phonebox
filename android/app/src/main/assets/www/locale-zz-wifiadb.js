@@ -552,5 +552,28 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.pairFailed": "配對失敗。請在手機上開啟新的配對碼，並檢查配對通訊埠。",
       "s.conn.wifiErr.connectFailed": "連線失敗。請檢查「無線偵錯」主畫面上的位址和通訊埠。"
     }
+  },
+  "fa": {
+    "strings": {
+      "s.conn.wifiAdb": "ADB روی Wi-Fi",
+      "s.conn.wifiAdbHint": "Android 11 یا بالاتر، در همان شبکه این رایانه: Developer options › Wireless debugging را باز کنید و «Pair device with pairing code» را بزنید. نشانی IP، پورت و کد نمایش‌داده‌شده را وارد کنید، سپس با نشانی IP و پورت صفحه اصلی Wireless debugging (پورت دیگر) متصل شوید. گوشی متصل مثل دستگاه USB یک دستگاه ADB است: آن را در «گوشی مورد استفاده» برگزینید تا به‌روزرسانی‌ها از طریق Wi-Fi نصب شوند.",
+      "s.conn.wifiPairAddress": "نشانی IP و پورت جفت‌سازی",
+      "s.conn.wifiPairCode": "کد جفت‌سازی",
+      "s.conn.wifiPair": "جفت کردن",
+      "s.conn.wifiAddress": "نشانی IP و پورت اتصال",
+      "s.conn.wifiConnect": "اتصال",
+      "s.conn.wifiWorking": "در انتظار ADB…",
+      "s.conn.wifiPaired": "جفت شد. اگر گوشی در «گوشی مورد استفاده» ظاهر نشد، با نشانی صفحه اصلی Wireless debugging متصل شوید.",
+      "s.conn.wifiConnected": "متصل شد. آن را در «گوشی مورد استفاده» انتخاب کنید: گوشی روی Wi-Fi فقط زمانی استفاده می‌شود که آنجا با نام دقیقش انتخاب شده باشد.",
+      "s.conn.wifiErr.address": "نشانی IP و پورت نمایش‌داده‌شده روی گوشی را وارد کنید، مثلاً 192.168.1.20:37000.",
+      "s.conn.wifiErr.code": "کد جفت‌سازی شش‌رقمی نمایش‌داده‌شده روی گوشی را وارد کنید.",
+      "s.conn.wifiErr.adb": "ADB در دسترس نیست. مسیر adb در بالا را بررسی کنید.",
+      "s.conn.wifiErr.busy": "درخواست دیگری از ADB روی Wi-Fi هنوز در حال اجراست.",
+      "s.conn.wifiErr.wrongCode": "کد نادرست است یا پنجره جفت‌سازی بسته شده. کد جدیدی روی گوشی باز کنید و دوباره تلاش کنید.",
+      "s.conn.wifiErr.unreachable": "گوشی در آن نشانی پاسخی نداد. نشانی IP، پورت و شبکه را بررسی کنید.",
+      "s.conn.wifiErr.notPaired": "گوشی اتصال را رد کرد. ابتدا این رایانه را جفت کنید.",
+      "s.conn.wifiErr.pairFailed": "جفت‌سازی ناموفق بود. کد جدیدی روی گوشی باز و پورت جفت‌سازی را بررسی کنید.",
+      "s.conn.wifiErr.connectFailed": "اتصال ناموفق بود. نشانی و پورت صفحه اصلی Wireless debugging را بررسی کنید."
+    }
   }
 }));
