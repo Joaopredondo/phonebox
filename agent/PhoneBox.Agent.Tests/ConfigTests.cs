@@ -917,6 +917,75 @@ public class ConfigTests
         Assert.Equal(expected, display.GetProperty("standby").GetString());
         Assert.Equal("power", c.Display.Standby); // the saved value is unchanged
     }
+
+    [Fact]
+    public void ComputerNotificationsDefaultsAreOffAndEmpty()
+    {
+        var config = Load("{}");
+        Assert.False(config.ComputerNotifications.Enabled);
+        Assert.False(config.ComputerNotifications.AllApps);
+        Assert.Empty(config.ComputerNotifications.Apps);
+        Assert.False(config.ComputerNotifications.TitleOnly);
+    }
+
+    [Fact]
+    public void ComputerNotificationsNullSectionIsCreatedWithDefaults()
+    {
+        var config = Load("""{"computerNotifications": null}""");
+        Assert.False(config.ComputerNotifications.Enabled);
+        Assert.False(config.ComputerNotifications.AllApps);
+        Assert.Empty(config.ComputerNotifications.Apps);
+        Assert.False(config.ComputerNotifications.TitleOnly);
+    }
+
+    [Fact]
+    public void ComputerNotificationsAppsAreNormalized()
+    {
+        var config = Load("""{"computerNotifications": {"apps": ["  App1  ", "app1", "APP2 with extra", "  ", null, ""]}}""");
+        var apps = config.ComputerNotifications.Apps;
+        Assert.Equal(2, apps.Count);
+        Assert.Equal("App1", apps[0]);
+        Assert.Equal("APP2 with extra", apps[1]);
+    }
+
+    [Fact]
+    public void ComputerNotificationsAppsAreCappedAt100Chars()
+    {
+        var longName = new string('A', 150);
+        var json = "{\"computerNotifications\": {\"apps\": [\"" + longName + "\"]}}";
+        var config = Load(json);
+        Assert.Single(config.ComputerNotifications.Apps);
+        Assert.Equal(100, config.ComputerNotifications.Apps[0].Length);
+        Assert.Equal(new string('A', 100), config.ComputerNotifications.Apps[0]);
+    }
+
+    [Fact]
+    public void ComputerNotificationsAppsAreDeduplicatedCaseInsensitively()
+    {
+        var config = Load("{\"computerNotifications\": {\"apps\": [\"Firefox\", \"firefox\", \"FIREFOX\", \"chrome\"]}}");
+        var apps = config.ComputerNotifications.Apps;
+        Assert.Equal(2, apps.Count);
+        Assert.Equal("Firefox", apps[0]);
+        Assert.Equal("chrome", apps[1]);
+    }
+
+    [Fact]
+    public void ComputerNotificationsAppsAreCappedAt200Entries()
+    {
+        var apps = Enumerable.Range(0, 250).Select(i => "app" + i).ToList();
+        var appsJson = string.Join(",", apps.Select(a => $"\"{a}\""));
+        var json = "{\"computerNotifications\": {\"apps\": [" + appsJson + "]}}";
+        var config = Load(json);
+        Assert.Equal(200, config.ComputerNotifications.Apps.Count);
+    }
+
+    [Fact]
+    public void ComputerNotificationsSectionAbsentFromPublicConfig()
+    {
+        var config = Load("""{"computerNotifications": {"enabled": true, "allApps": true, "apps": ["test"], "titleOnly": true}}""");
+        var publicConfig = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts);
+        Assert.False(publicConfig.TryGetProperty("computerNotifications", out _));
+    }
 }
 
 public class LanTests
