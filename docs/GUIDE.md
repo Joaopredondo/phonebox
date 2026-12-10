@@ -1078,7 +1078,8 @@ disconnected and come back, or the receiver has been plugged in again.
   never prompts, replies or tool arguments. Gentle Shell sessions (opt-in in **Settings › General › Gentle Shell
   sessions**) come from the same kind of files under `~/.gentle-shell/agent/sessions`, read by the same reader and
   listed separately. Hermes sessions (opt-in in **Settings › General › Hermes sessions**) come from Hermes Agent's
-  SQLite store (`$HERMES_HOME/state.db`, `%LOCALAPPDATA%\hermes` on Windows), opened read-only: only the session id,
+  SQLite store (`$HERMES_HOME/state.db`; `%LOCALAPPDATA%\hermes` on Windows when it exists, `~/.hermes` otherwise, plus
+  one store per named profile), opened read-only: only the session id,
   folder, model, token counters, times and whether an admission is queued or started are read and sent to the phone (the
   id keeps each row apart there), never messages, system prompts, tool payloads or titles (unless titles are shared).
 - **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
