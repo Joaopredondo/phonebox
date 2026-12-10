@@ -1098,6 +1098,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
         if (devices.Length == 0)
         {
+            // the round ends here, before the keep-awake pass prunes refusals: a phone that left must be asked at once
+            // when it comes back (the user may have allowed the setting in the meantime), not after the back-off
+            _awakeRefused.Clear();
             Report("no phone connected, waiting...");
             return keepTracker;
         }

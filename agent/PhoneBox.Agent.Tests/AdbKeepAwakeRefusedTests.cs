@@ -38,6 +38,7 @@ public sealed class AdbKeepAwakeRefusedTests : IDisposable
             File.WriteAllText(cmd, string.Join("\r\n",
                 "@echo off",
                 ">>\"%~dp0calls.log\" echo %*",
+                "if \"%1\"==\"devices\" if exist \"%~dp0unplugged\" (echo List of devices attached& exit /b 0)",
                 "if \"%1\"==\"devices\" (echo List of devices attached& echo FAKE1\tdevice& echo FAKE2\tdevice& exit /b 0)",
                 "if \"%2\"==\"FAKE1\" if \"%4\"==\"settings\" (exit /b 255)",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (exit /b 0)",
@@ -49,6 +50,7 @@ public sealed class AdbKeepAwakeRefusedTests : IDisposable
         File.WriteAllText(sh, string.Join("\n",
             "#!/bin/sh",
             "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"",
+            "if [ \"$1\" = devices ] && [ -f \"$(dirname \"$0\")/unplugged\" ]; then printf 'List of devices attached\\n'; exit 0; fi",
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\nFAKE1\\tdevice\\nFAKE2\\tdevice\\n'; exit 0; fi",
             "if [ \"$2\" = FAKE1 ] && [ \"$4\" = settings ]; then exit 255; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then exit 0; fi",
@@ -102,5 +104,30 @@ public sealed class AdbKeepAwakeRefusedTests : IDisposable
         _now += AdbReverse.AwakeRetryMs;
         await Pass();
         Assert.Equal(1, FakeOneSettingsCalls());           // after the back-off: asked once more
+    }
+
+    [Fact]
+    public async Task APhoneThatComesBackIsAskedAgainAtOnce()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var fake = FakeAdb();
+        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = false, keepAwake = true, followComputerLock = false } }));
+        var store = new ConfigStore(path);
+        Assert.Equal(fake, AdbReverse.FindAdb(store.Get().AdbPath)); // never reach the real adb
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        var ensure = typeof(AdbReverse).GetMethod("Ensure", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Task Pass() => (Task)ensure.Invoke(adb, [CancellationToken.None])!;
+
+        await Pass();
+        Assert.Equal(1, FakeOneSettingsCalls());           // refused once
+
+        var unplugged = Path.Combine(_dir, "unplugged");
+        File.WriteAllText(unplugged, "");                  // every phone leaves
+        await Pass();
+        File.Delete(unplugged);                            // and comes back a minute later
+        File.Delete(CallLog);
+        _now += 60_000;
+        await Pass();
+        Assert.Equal(1, FakeOneSettingsCalls());           // asked again at once, not after the back-off
     }
 }
