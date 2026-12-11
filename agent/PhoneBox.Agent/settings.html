@@ -802,6 +802,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.tokenHint">For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security ›
           <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list.
           (Home Assistant can also push values and notifications to the panel, see Webhooks.)</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.assistantHint">To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.</p>
+        <p class="hint" style="margin:0 0 12px"><a href="https://www.home-assistant.io/voice_control/voice_remote_local_assistant/" target="_blank" rel="noopener noreferrer" data-i18n="s.ha.assistantGuide">Set up Home Assistant Assist</a></p>
         <div class="grid2">
           <div class="field"><label data-i18n="s.ha.address">Address</label><input type="text" data-bind="homeAssistant.url" placeholder="http://homeassistant.local:8123" spellcheck="false"></div>
           <div class="field"><label data-i18n="s.ha.token">Long-lived access token</label><input type="password" data-bind="homeAssistant.token" autocomplete="off"></div>
@@ -1305,15 +1307,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
             <label class="check"><input type="checkbox" id="cb_vibe" checked> Mistral Vibe</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
+            <label class="check"><input type="checkbox" id="cb_zai"> Z.ai</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
           <span class="hint" data-i18n="s.quotas.vibeHint">Mistral Vibe uses the Vibe CLI sign-in on this computer (vibe --setup or MISTRAL_API_KEY). PhoneBox reads that key without refreshing it, and asks api.mistral.ai only while an enabled page shows Vibe quotas.</span>
           <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.zaiHint">Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="zaiKey" data-i18n="s.quotas.zaiKey">Z.ai API key</label><input id="zaiKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="zaiKeyRemove" data-i18n="s.quotas.zaiRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1383,6 +1389,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.wifi.addresses">Addresses offered to the phone</label><div id="lanHosts" class="hint">—</div></div>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+      </div>
+      <div class="card" data-area="system">
+        <h3 data-i18n="s.localPort.title">Local port</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. The GitHub Copilot CLI bridge does not: set its PHONEBOX_URL to the new address yourself. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.</p>
+        <div class="grid2">
+          <div class="field"><label for="localPort" data-i18n="s.wifi.port">Port</label><input type="number" id="localPort" min="1024" max="65535" data-bind="port" data-type="int"></div>
+        </div>
       </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
@@ -1912,7 +1925,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'zai'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -2300,6 +2313,15 @@ function sendPreview() {
     if (page.photoBg?.source === 'image' && known.has(page.id) && pagePictureStale(page.id)) refreshPagePicture(page.id);
     const shown = pagePics.get(page.id)?.shown;
     if (shown) page.pictureRev = shown; else delete page.pictureRev;
+  }
+  // and each key's picture the same way (the agent adds iconRev and iconUpload for the phone): without them the
+  // preview's keys keep their emoji while the phone shows the picture. A key added since the last save has none yet.
+  // none yet, stale after an upload, or a failed one due for another try: the answer sends the preview again
+  if (deckUploadsRetry && Date.now() >= deckUploadsRetry) deckUploads = null;
+  if (!deckUploads) deckUploadsKnown();
+  for (const s of config.shortcuts || []) {
+    const pic = deckIcons?.get(s.id);
+    if (pic?.rev != null) { s.iconRev = pic.rev; s.iconUpload = pic.upload; }
   }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
@@ -3652,11 +3674,11 @@ $('photosImmichLoad').onclick = async () => {
   finally { clearTimeout(timer); }
 };
 $('haTest').onclick = async () => {
-  $('haState').textContent = 'checking…';
+  $('haState').textContent = t('s.ha.checking');
   try {
     const r = await (await fetch('/api/ha/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.homeAssistant || {}) })).json();
     $('haState').textContent = r.result;
-  } catch (_) { $('haState').textContent = 'Could not check'; }
+  } catch (_) { $('haState').textContent = t('s.ha.checkFailed'); }
 };
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
@@ -3845,6 +3867,20 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+// Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderZaiKey() {
+  const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';
+  $('zaiKey').value = typeof cfg.zai.apiKey === 'string' ? cfg.zai.apiKey : '';
+  $('zaiKey').placeholder = saved ? '••••••••' : '';
+  $('zaiKeyRemove').hidden = !saved;
+}
+$('zaiKey').oninput = () => {
+  if ($('zaiKey').value) cfg.zai.apiKey = $('zaiKey').value;
+  else if (cfg.zai.apiKeySet && cfg.zai.removing) cfg.zai.apiKey = '';
+  else delete cfg.zai.apiKey;
+  changed();
+};
+$('zaiKeyRemove').onclick = () => { markRemoving(cfg.zai); cfg.zai.apiKey = ''; $('zaiKey').value = ''; renderZaiKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -4992,7 +5028,14 @@ const deckPics = new Map(); // id -> { url } once it arrived, absent while in fl
 // Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
 // read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
 // and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
-let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
+let deckUploads = null; // promise of a Map id -> { upload, rev }; undefined when the agent could not say, and every card asks
+// The same Map once it arrived, for the live preview, which is sent at once and cannot wait for it. Kept when the list
+// goes stale (an upload changed) until the next answer replaces it, so the preview's keys don't flash back to emoji.
+let deckIcons = null;
+// When a list the agent could not give (an error, a timeout) may be asked for again; 0 while the last one arrived. The
+// preview asks again only after this, so an agent that keeps failing is not asked on every edit.
+let deckUploadsRetry = 0;
+const DECK_UPLOADS_RETRY_MS = 10000;
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
@@ -5006,14 +5049,23 @@ function forgetDeckPic(id) {
 }
 /** The agent's shortcuts that have an upload, asked for once per settings read. */
 function deckUploadsKnown() {
-  deckUploads ??= fetch('/api/config')
+  if (deckUploads) return deckUploads;
+  deckUploadsRetry = 0;
+  deckUploads = fetch('/api/config')
     .then(async (res) => {
       if (!res.ok) return undefined;
       const j = await res.json().catch(() => null);
       const list = j?.config?.shortcuts;
-      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, { upload: x.iconUpload === true, rev: x.iconRev ?? null }])) : undefined;
     })
     .catch(() => undefined);
+  const asked = deckUploads; // once per request: every card asks for the list
+  asked.then((icons) => {
+    if (deckUploads !== asked) return; // a newer answer is on its way
+    if (!icons) { deckUploadsRetry = Date.now() + DECK_UPLOADS_RETRY_MS; return; } // kept: the grid asks each card
+    deckIcons = icons;
+    queuePreview();
+  });
   return deckUploads;
 }
 /** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
@@ -5048,7 +5100,7 @@ function paintDeckIcon(ki, s) {
   // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
   deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    if (uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
     // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
     return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
       if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
@@ -5970,6 +6022,7 @@ function bindForm() {
   renderSlack();
   renderTrello();
   renderOllamaKey();
+  renderZaiKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
@@ -6094,7 +6147,7 @@ async function loadInfo() {
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();
-    $('restartBtn').hidden = !lan.restartNeeded;
+    $('restartBtn').hidden = !lan.restartNeeded && !lan.localPortRestart;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
     const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, petHook] = await Promise.all([
@@ -6143,6 +6196,7 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.ollama ??= {};
+  cfg.zai ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
@@ -6422,11 +6476,25 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  // asked now: the status on the page can be from before the last save. Without an answer the agent is not restarted:
+  // the page would not know whether it comes back at another port, and would wait for it at the wrong address
+  let moved;
+  try {
+    const r = await fetch('/api/lan', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    moved = (await r.json()).localPortRestart;
+  } catch (_) { toast(t('s.js.couldNotRun'), true); return; }
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
+  // a new local port: the agent comes back at another address, another origin, so only whether it answers is asked
+  // (the save refused a port another program held)
+  const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
-    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    try {
+      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next; }
+      else { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    }
     catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
   };
   setTimeout(wait, 1500);

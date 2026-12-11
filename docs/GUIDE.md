@@ -273,7 +273,9 @@ still show up in the Sessions widget.
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
+not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
+(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
+one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
@@ -294,6 +296,16 @@ Ollama quotas. Current plans show the share of the month's included credits alre
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
+
+**Z.ai quotas** are off by default. Create an API key at [z.ai](https://z.ai), tick **Z.ai** in
+**Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in **Z.ai API key** below it.
+The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
+PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
+reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
+restart it after changing or removing the key). PhoneBox asks
+[`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
+quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
