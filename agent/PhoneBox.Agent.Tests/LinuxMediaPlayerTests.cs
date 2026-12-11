@@ -188,5 +188,41 @@ public sealed class LinuxMediaPlayerTests
         Assert.Equal(["3"], ControlDeck.MediaSessions("spotify", "Spotify", mixer).Select(s => s.Id));
         Assert.Empty(ControlDeck.MediaSessions("vlc", "VLC", mixer));
     }
+
+    [Fact]
+    public void ReusedLocalArtFileChangesItsCacheKeyWhenOverwritten()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-art-key-").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "1942_24.png");
+            File.WriteAllBytes(file, [1, 2, 3, 4]);
+            var url = new Uri(file).AbsoluteUri;
+            var first = MediaMonitor.ArtKey(url);
+            Assert.Equal(first, MediaMonitor.ArtKey(url));
+            File.WriteAllBytes(file, [1, 2, 3, 4, 5, 6]);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(2));
+            Assert.NotEqual(first, MediaMonitor.ArtKey(url));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void DecodesDataUriArtAndRecognizesBrowserTempFiles()
+    {
+        byte[] png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+        var dataUrl = "data:image/png;base64," + Convert.ToBase64String(png);
+        var art = MediaMonitor.DecodeDataArt(dataUrl);
+        Assert.NotNull(art);
+        Assert.Equal("image/png", art.Mime);
+        Assert.Equal(png, art.Bytes);
+
+        Assert.Null(MediaMonitor.DecodeDataArt("data:text/plain;base64," + Convert.ToBase64String("hello"u8.ToArray())));
+        Assert.Null(MediaMonitor.DecodeDataArt("data:image/png,notbase64"));
+
+        Assert.True(MediaMonitor.IsChromiumTempName(".com.brave.Browser.Ab12Cd"));
+        Assert.True(MediaMonitor.IsChromiumTempName(".com.microsoft.Edge.Xy98Za"));
+        Assert.False(MediaMonitor.IsChromiumTempName(".com.brave.Browser.short"));
+    }
 }
 
