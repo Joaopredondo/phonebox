@@ -7,6 +7,14 @@
   them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
   MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
   isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
+- **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
+  **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
+  default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
+  countdown stay, and it covers every agent (#1379).
+- **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
+  can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
+  feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
+  the one next to it needs its currency; cross rates go through USD, and each quote names its source and observation date.
 - **Browser extensions may send a tab to the Camera widget (#1579, [robsonbaioco](https://github.com/robsonbaioco))**:
   **Settings › General › Cameras › Browser extensions allowed to send a tab** takes extension IDs, empty by default.
   A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
