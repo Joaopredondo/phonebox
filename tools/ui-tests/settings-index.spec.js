@@ -13,7 +13,7 @@ test('the index groups every general setting under its area', async ({ page }) =
   await expect(page.locator('#nav .idx-title')).toHaveText([
     'Layout', 'Widgets & data', 'Connections', 'Device', 'AI agents', 'System',
   ]);
-  await expect(generalCards(page)).toHaveCount(44);
+  await expect(generalCards(page)).toHaveCount(45);
   // One row per card in the DOM, and each row sits in the area its card declares.
   await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
