@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Community add-ons: PhoneBox CYD, the panel on a 2.8" ESP32 touchscreen over USB with a Python bridge (#1567,
+  [mattabott](https://github.com/mattabott)).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
