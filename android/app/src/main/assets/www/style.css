@@ -2975,4 +2975,10 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .hm-task-who { grid-column: 2; font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-empty { font-size: 11px; color: var(--muted); padding: 2px 0; }
 .hm-more { font-size: 10px; color: var(--dim); text-align: center; padding: 2px 0; }
+/* White theme: the status colours above are pale on a light surface; darker shades of the same hues keep the counts,
+   column names and task marks readable (3:1 or better). */
+body[data-theme="white"] :is(.hm-chip.backlog b, .hm-column.hm-backlog .hm-column-name, .hm-task.todo .hm-task-mark) { color: #1d4ed8; }
+body[data-theme="white"] :is(.hm-chip.blocked b, .hm-column.hm-blocked .hm-column-name, .hm-task.blocked .hm-task-mark) { color: #b91c1c; }
+body[data-theme="white"] :is(.hm-chip.running b, .hm-column.hm-running .hm-column-name, .hm-task.running .hm-task-mark, .hm-task.doing .hm-task-mark, .hm-task.in_progress .hm-task-mark) { color: #6d28d9; }
+body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name, .hm-task.done .hm-task-mark) { color: #15803d; }
 .hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }
