@@ -76,6 +76,10 @@ public sealed class AgentConfig
     /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
     [JsonPropertyName("commandCode")]
     public CommandCodeConfig CommandCode { get; set; } = new();
+    /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
+    /// Cline writes in its own data folder; nothing is asked of the network.</summary>
+    [JsonPropertyName("cline")]
+    public ClineConfig Cline { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -707,6 +711,15 @@ public sealed class VibeConfig
     /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
     [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
     public int TimeoutSec { get; set; } = 90;
+}
+
+public sealed class ClineConfig
+{
+    /// <summary>Show recent Cline sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Cline session's title on the phone. The title is the one Cline wrote for the session, or
+    /// its first question, so it stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
+    public bool ShareSessionTitles { get; set; }
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
@@ -1535,6 +1548,7 @@ public sealed partial class ConfigStore(string path)
         c.GentleShell ??= new();
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
+        c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
         c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
