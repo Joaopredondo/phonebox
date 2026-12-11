@@ -11,6 +11,11 @@
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
   **Free**) and usage.
+- **Cline balance card (#1547, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **Cline** in
+  **Settings › General › AI quotas & CodexBar** (off by default) to show the Cline account balance and plan on a Quotas
+  or CodexBar card. PhoneBox uses the Cline CLI's own sign-in (`cline auth`) and sends it only to `api.cline.bot`, only
+  while a page shows Cline; the token is never refreshed, logged or sent to the phone, and the CLI is never blocked while
+  it writes it.
 - **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
