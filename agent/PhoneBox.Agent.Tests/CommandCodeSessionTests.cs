@@ -108,6 +108,19 @@ public sealed class CommandCodeSessionTests : IDisposable
     }
 
     [Fact]
+    public void ATitleOfOnlySpacesIsNoTitle()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Transcript("51b466ee-9e53-4d43-bf8a-98c094de2341", "/work/phonebox", now);
+        Write(Path.Combine(Path.GetDirectoryName(path)!, "51b466ee-9e53-4d43-bf8a-98c094de2341.meta.json"),
+            "{\"title\":\"   \"}");
+
+        var session = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
+        Assert.Null(session.Title);
+        Assert.Equal("phonebox-51b466", session.Project); // the short name, not the working directory
+    }
+
+    [Fact]
     public void TheFirstQuestionIsNeverUsedForTheTitle()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
