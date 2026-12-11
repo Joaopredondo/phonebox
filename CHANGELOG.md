@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Now Playing covers from a local server on Linux (#1458, #1414, [alexmcgil](https://github.com/alexmcgil))**: a
+  **Trusted artwork server** setting (Settings › Widgets & data › Now playing artwork, Linux only) lets the agent
+  fetch covers from one local origin, such as `http://localhost:8096` for Feishin with a local Jellyfin, which the
+  public-address check refused before. Redirects from it are not followed; clear the field to turn it off.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
