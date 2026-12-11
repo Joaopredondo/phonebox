@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Discord current channel background (#1468, [RawreeUX](https://github.com/RawreeUX))**: a **Discord bar background**
+  option keeps Discord blue by default, or uses the theme's tile or a custom colour, both following the tile fill; on
+  the theme's tile the buttons take the theme's colours. A tall channel bar shows members' names next to their avatars.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
