@@ -109,6 +109,24 @@ test('Escape or Back shows the way out, then leaves AOD (#1321)', async ({ page 
   await expect(night(page)).not.toHaveClass(NIGHT);
 });
 
+test('a permission prompt over AOD keeps Enter for its own buttons (#1321)', async ({ page }) => {
+  await open(page);
+  await turnOn(page);
+  await page.evaluate(() => {
+    const approval = document.getElementById('approval');
+    approval.hidden = false;
+    const button = document.createElement('button');
+    button.id = 'testDeny';
+    button.addEventListener('click', () => { window.__answered = true; });
+    approval.append(button);
+    button.focus();
+  });
+  await expect(page.locator('#testDeny')).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.__answered === true)).toBe(true);
+  await expect(page.locator('#nAodExit')).not.toBeFocused();
+});
+
 test('AOD is kept across a reload of the panel', async ({ page }) => {
   await open(page);
   await turnOn(page);

@@ -3626,7 +3626,8 @@ function aodKey(back) {
 }
 const AOD_KEYS = ['Enter', ' ', 'Escape', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 document.addEventListener('keydown', (e) => {
-  if (aodOn && nightOn && !e.altKey && !e.ctrlKey && !e.metaKey && AOD_KEYS.includes(e.key)) {
+  // a permission prompt over AOD keeps its own keys: Enter on Deny must answer it, not move to the way out of AOD
+  if (aodOn && nightOn && $('approval').hidden && !e.altKey && !e.ctrlKey && !e.metaKey && AOD_KEYS.includes(e.key)) {
     if (e.target === $('nAodExit') && (e.key === 'Enter' || e.key === ' ')) return; // the button's own click ends AOD
     e.preventDefault();
     aodKey(e.key === 'Escape' || e.key === 'Backspace');
