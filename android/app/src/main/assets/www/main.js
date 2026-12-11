@@ -183,7 +183,11 @@ export async function safeFetch(url, opts = {}) {
     if (!opts.signal?.aborted && typeof url === 'string' && url.startsWith('https://')) {
       return await fetch(`${API}/proxy?url=${encodeURIComponent(url)}`, {
         ...opts,
-        headers: { ...(opts.headers || {}), ...PANEL_HEADERS },
+        headers: {
+          ...(opts.headers || {}), ...PANEL_HEADERS,
+          ...(/^https:\/\/(?:www\.cbr\.ru|api\.bcra\.gob\.ar|totoro\.banrep\.gov\.co)\//i.test(url)
+            ? { 'X-PhoneBox-Timeout': '20000' } : {}),
+        },
       });
     }
     throw e;
@@ -1543,6 +1547,7 @@ export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
   claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
+  commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
