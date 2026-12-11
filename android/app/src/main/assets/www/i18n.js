@@ -783,6 +783,7 @@
       's.opencode.shareSessionTitles': 'Show OpenCode session titles on the phone (OpenCode draws them from the conversation)',
       's.approvals.title': 'AI coding agent permission prompts',
       's.approvals.hint': 'When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.',
+      's.approvals.confirmHighRiskSecondTap': 'Confirm high-risk Allow with a second tap',
       's.approvals.codex': 'Codex',
       's.approvals.claude': 'Claude Code',
       's.approvals.hookInstalled': '{agent} hook installed — new sessions pick it up',

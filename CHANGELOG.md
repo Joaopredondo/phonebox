@@ -7,6 +7,10 @@
   that starts empty, read with `dbus-monitor` without root, on the panel for the session only: never stored on the phone
   and never logged by the agent. **Title only** leaves out the body, each app is limited to 10 notifications every 10
   seconds with a summary for the rest, and nothing is read while the switch is off or the list is empty.
+- **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
+  **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
+  default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
+  countdown stay, and it covers every agent (#1379).
 - **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
   can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
   feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
