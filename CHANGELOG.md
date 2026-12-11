@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **MiniMax quota card (#1519, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **MiniMax** in
+  **Settings › General › AI quotas & CodexBar** (off by default) and paste a Token Plan key, or set `MINIMAX_API_KEY`
+  (`MINIMAX_CN_API_KEY` for the China site); the card shows the plan, the model and the share of the 5-hour and weekly
+  windows used, with the reset times. The key goes to MiniMax only, every 3 minutes at most and only while a page shows
+  MiniMax quotas; it is never logged or sent to the phone.
+- **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
+  sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
+  before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
+  **Free**) and usage.
 - **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
@@ -12,6 +21,14 @@
   limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
   in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
   longer shows its token on the command line, is not fixed yet.
+- **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
+  Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
+  Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
+  Windows the owner can delete the file and move a new one in while PhoneBox reads it. Before, that delete failed, and a
+  save through a temp file could leave Claude Code's renewed token behind and sign it out later. A plain rename over an
+  open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
+  changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
+  reads the settings file exclusively, so it never rewrites a half-saved one.
 
 ## 0.11.0 — 2026-12-09
 

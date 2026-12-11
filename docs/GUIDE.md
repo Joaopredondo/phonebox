@@ -273,7 +273,9 @@ still show up in the Sessions widget.
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
+not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
+(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
+one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
@@ -294,6 +296,37 @@ Ollama quotas. Current plans show the share of the month's included credits alre
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
+
+**Z.ai quotas** are off by default. Create an API key at [z.ai](https://z.ai), tick **Z.ai** in
+**Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in **Z.ai API key** below it.
+The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
+PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
+reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
+restart it after changing or removing the key). PhoneBox asks
+[`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
+quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone.
+
+**MiniMax Token Plan quotas** are off by default. Create a Token Plan subscription key in the
+[MiniMax console](https://platform.minimax.io), tick **MiniMax** in **Settings › General › AI quotas & CodexBar** (or
+pick it in a widget) and paste the key in **MiniMax API key** below it. The key is write-only: the page never shows it
+again, and **Remove the saved key** clears it. Without a saved key PhoneBox uses the `MINIMAX_API_KEY` environment
+variable (on Windows, `setx MINIMAX_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user,
+without a restart, unless the agent itself started with `MINIMAX_API_KEY` set; then restart it after changing or removing the key).
+For the China site, set `MINIMAX_CN_API_KEY` instead: its key comes from that variable, and the China hosts are used.
+PhoneBox asks `minimax.io/v1/token_plan/remains` every 3 minutes, only while an enabled page shows MiniMax quotas. The
+card shows the plan name, the model and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone. A pay-as-you-go API key is not a subscription key: the usage
+endpoint refuses it.
+
+**Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
+it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
+(`%APPDATA%\Command Code\app-state.json` on Windows, `~/Library/Application Support/Command Code/app-state.json` on
+macOS) as the app wrote it: the 5-hour and weekly windows, the credits left in the
+month, the plan and the end of the paid period. Nothing is requested from the network, and the API key in the app's `auth.json` is
+never touched. Both files stay on this computer; the phone gets only the parsed values (the windows, the credits left, the plan
+and the end of the paid period), over the local link, for the quota card. The card shows when the app last fetched the account, so a reading
+that is out of date is visible.
 
 **Cline quotas** are off by default. They use the sign-in of the Cline CLI on this computer (`cline auth`), so sign in with the CLI first; PhoneBox reads the token from the CLI's own settings file (`~/.cline/data/settings/providers.json` by default; `CLINE_DATA_DIR` points at the data folder itself and `CLINE_DIR` at its parent, `~/.cline`) without refreshing it. Tick **Cline** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) to ask `api.cline.bot` for the balance every 5 minutes, only while an enabled page shows Cline quotas. Cline has no limits, so it shows on no quota ring and on no clock's status line: only the card of an AI quotas or CodexBar widget shows it, with the dollars left and the name of the plan. The token is never written to the log or sent to the phone.
 
