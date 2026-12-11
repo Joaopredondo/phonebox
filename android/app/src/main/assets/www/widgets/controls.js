@@ -180,6 +180,57 @@ function supportsVerticalRange() {
   return verticalRangeSupported;
 }
 
+const microphoneInputs = (devices, device) =>
+  devices.filter(d => d.direction === 'input' && (device ? d.id === device : d.default));
+
+function microphoneMuteView(box, heading, options) {
+  let input = null;
+  let working = false;
+  let awaitingReading = false;
+  let face = '';
+  const title = heading.textContent;
+  const setInput = next => {
+    input = next?.canControl !== false && typeof next?.muted === 'boolean' ? next : null;
+    const state = input ? t(input.muted ? 'w.microphoneMuted' : 'w.microphoneUnmuted') : t('w.unavailable');
+    const name = options.title || input?.name || title;
+    caption.textContent = state;
+    const nextFace = input && !input.muted ? 'mic' : 'mic-off';
+    if (face !== nextFace) { glyph.replaceChildren(icon(nextFace)); face = nextFace; }
+    toggle.setAttribute('aria-label', t('w.mute') + ' · ' + name);
+    if (input) toggle.setAttribute('aria-pressed', String(input.muted));
+    else toggle.removeAttribute('aria-pressed');
+    toggle.title = name + ' · ' + state;
+    toggle.disabled = !input;
+  };
+  const glyph = h('span', 'deck-mic-mute-icon');
+  glyph.setAttribute('aria-hidden', 'true');
+  const caption = h('span', 'deck-mic-mute-status');
+  const toggle = button('', async () => {
+    if (!input || working || awaitingReading) return;
+    const { id, muted } = input;
+    working = true;
+    try {
+      await deckCommand('device', { id, muted: !muted });
+    } finally {
+      working = false;
+      // Wait for a fresh reading before another tap can use this device or state.
+      awaitingReading = true;
+    }
+  }, '', () => working || awaitingReading || !input);
+  toggle.classList.add('deck-mic-mute-toggle');
+  if (options.title) toggle.append(h('span', 'deck-mic-mute-title', options.title));
+  toggle.append(glyph, caption);
+  box.classList.add('deck-mic-mute-only');
+  heading.remove();
+  box.append(toggle);
+  setInput(null);
+  return data => {
+    if (working) return;
+    awaitingReading = false;
+    setInput(data.audio?.available ? microphoneInputs(data.audio.devices || [], options.device)[0] : null);
+  };
+}
+
 function audioView(box, options, mode) {
   const bigMic = mode === 'mic' && options.layout === 'big';
   const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}${bigMic ? ' deck-mic-big-list' : ''}`);
@@ -188,11 +239,10 @@ function audioView(box, options, mode) {
   return data => {
     if (!data.audio?.available) { empty(root, data.audio?.error || tp('Audio is unavailable on this computer')); return; }
     let items = mode === 'apps' || mode === 'app' ? data.audio.sessions || [] : data.audio.devices || [];
-    if (mode === 'mic') items = items.filter(d => d.direction === 'input');
+    if (mode === 'mic') items = microphoneInputs(items, options.device);
     if (mode === 'output') items = items.filter(d => d.direction === 'output');
-    if (options.device) items = items.filter(d => d.id === options.device);
+    if (mode !== 'mic' && options.device) items = items.filter(d => d.id === options.device);
     if (options.application) { const want = options.application.toLowerCase(); items = items.filter(d => [d.name, d.processName].some(n => n?.toLowerCase().includes(want))); }
-    if (mode === 'mic' && !options.device) items = items.filter(d => d.default);
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     if (!items.length) {
       empty(root, onlyOnWindows(data) && WINDOWS_ONLY[mode] ? WINDOWS_ONLY[mode]()
@@ -709,14 +759,25 @@ function mixerView(box,options){
   };
 }
 
+// The Listen widgets playing right now: while any plays, the page carries pb-listening (the Pet puts its headphones on)
+const listeners = new Set();
+const markListening = (owner, on) => {
+  if (on) listeners.add(owner); else listeners.delete(owner);
+  document.body.classList.toggle('pb-listening', listeners.size > 0);
+};
+
 function listening(box, key) {
   const state = h('div', 'deck-caption', t('w.listeningOff')); let ctl = null, context = null, next = 0, check = 0;
-  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); };
+  const me = {};
+  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); markListening(me, false); };
   const toggle = button(t('w.listen'), async () => {
     if (ctl) { stop(); return; }
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio || !window.ReadableStream) throw new Error(tp('This WebView does not support live audio'));
-    context = new Audio(); await context.resume(); ctl = new AbortController(); toggle.textContent = t('w.stopListening');
+    const mine = new Audio(); context = mine; await mine.resume();
+    if (context !== mine) return;   // stopped or destroyed while the audio was starting
+    ctl = new AbortController(); toggle.textContent = t('w.stopListening');
+    markListening(me, true);
     state.textContent = t('w.listeningOn');
     const own = ctl;
     check = setInterval(() => { const r = box.getBoundingClientRect(); if (document.hidden || r.right <= 0 || r.left >= innerWidth) stop(); }, 250);
@@ -817,9 +878,11 @@ export function registerDeckWidget(type, title, mode = type) {
     create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
       const heading = h('div', 'w-title', o.title || en(title));
+      heading.hidden = mode === 'remote' && o.hideTitle === true;
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
+      const muteOnly = mode === 'mic' && o.layout === 'mute';
       const bigMicRequested = mode === 'mic' && o.layout === 'big';
       const bigMic = bigMicRequested && supportsVerticalRange();
       const audioOptions = bigMicRequested && !bigMic ? { ...o, layout: 'classic' } : o;
@@ -829,7 +892,8 @@ export function registerDeckWidget(type, title, mode = type) {
         if ((at.w >= 5 && at.h === 2) || (at.w >= 7 && at.h >= 3)) box.classList.add('deck-mic-big-value-left');
       }
       let render = null, component = null, alive = true, loading = false;
-      if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, audioOptions, mode);
+      if (muteOnly) render = microphoneMuteView(box, heading, o);
+      else if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, audioOptions, mode);
       else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
@@ -882,8 +946,9 @@ export function registerDeckWidget(type, title, mode = type) {
         async update() {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
-          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
-          catch (_) { if (alive) box.classList.add('deck-offline'); }
+          const stamp = epoch;
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },
         destroy() { alive = false; component?.destroy(); if (meterView) meterViews.delete(meterView); },
@@ -925,7 +990,7 @@ function integrationWidget(type, title, endpoint, create) {
         const key = JSON.stringify(data); if (key === signature) return; signature = key;
         if (!data.connected) { empty(root, (endpoint.startsWith('plex/') ? plexText(data.error) : data.error) || tp('Connect this integration in desktop settings')); return; }
         root.replaceChildren();
-        create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).then(()=>{signature='';}), o);
+        create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).finally(()=>{signature='';}), o);
       } catch (error) { if (alive) empty(root, error.message || tp('Integration is unavailable')); }
       finally { busy = false; }
     }, destroy() { alive = false; } };
@@ -978,6 +1043,53 @@ function spotifyCover(url, o) {
   }
   return c;
 }
+// Player buttons in the Now playing card; each tap goes to Spotify, and the next read shows the new state.
+// A button Spotify won't take right now (shuffle while a radio plays, for one) is disabled.
+function spotifyButtons(root, data, send) {
+  const no = new Set(Array.isArray(data.disallows) ? data.disallows : []);
+  const btn = (name, label, action, args, pressed, off = false) => {
+    const b = h('button','sq-btn', icon(name)); b.type = 'button'; b.setAttribute('aria-label', label);
+    if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
+    b.disabled = off;
+    // stays off after a success until the refresh draws the new state, so a second tap can't repeat the same toggle
+    b.onclick = () => { haptic(); b.disabled = true; send(action, args).catch(e => { b.disabled = off; fail(e); }); };
+    return b;
+  };
+  const repeat = data.repeat === 'track' || data.repeat === 'context' ? data.repeat : 'off';
+  // off, then the playlist, then the song, skipping a mode Spotify won't take
+  const allowed = mode => mode === 'off' || !no.has(mode === 'context' ? 'toggling_repeat_context' : 'toggling_repeat_track');
+  const order = ['off', 'context', 'track'], at = order.indexOf(repeat);
+  const nextRepeat = [1, 2].map(i => order[(at + i) % 3]).find(allowed);
+  const liked = data.liked === true;
+  // flips on the tap like Now playing does, so a quick second tap sends the other command, and flips back if refused
+  const playButton = () => {
+    // kept on the widget, so a refresh while a tap is still on its way doesn't forget it
+    const st = root.sqPlay || (root.sqPlay = { taps: 0, pending: 0, playing: false });
+    if (!st.pending) st.playing = data.playing === true;
+    const b = h('button','sq-btn', icon(st.playing ? 'pause' : 'play')); b.type = 'button'; b.setAttribute('aria-label', tp('Play or pause'));
+    b.disabled = no.has(st.playing ? 'pausing' : 'resuming');
+    st.show = () => b.replaceChildren(icon(st.playing ? 'pause' : 'play'));
+    b.onclick = () => {
+      haptic();
+      const action = st.playing ? 'pause' : 'play', tap = ++st.taps;
+      st.playing = !st.playing; st.pending++; st.show();
+      // sent one after another, so Spotify gets them in tap order
+      const run = (st.chain || Promise.resolve()).then(() => send(action));
+      st.chain = run.catch(() => {});
+      // only the latest tap flips back; an older one failing must not undo it
+      run.catch(e => { if (tap === st.taps) { st.playing = action === 'pause'; st.show(); } fail(e); })
+        .finally(() => { st.pending--; });
+    };
+    return b;
+  };
+  return h('div','sq-ctl',
+    btn('shuffle', tp('Shuffle'), 'shuffle', {id: String(data.shuffle !== true)}, data.shuffle === true, no.has('toggling_shuffle')),
+    btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev')),
+    playButton(),
+    btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next')),
+    btn(repeat === 'track' ? 'repeat-1' : 'repeat', tp('Repeat'), 'repeat', {id: nextRepeat}, repeat !== 'off', !nextRepeat),
+    btn('heart', t(liked ? 'w.sq.unlike' : 'w.sq.like'), liked ? 'unfavorite' : 'favorite', {id: data.current?.id}, liked));
+}
 integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,send,o)=>{
   const cover = url => spotifyCover(url, o);
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
@@ -985,7 +1097,8 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
   root.classList.add('sq');
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''), cover(cur?.image),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
-      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null)));
+      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
+    cur && o.controls !== false ? spotifyButtons(root, data, send) : null));
   if (!data.queue?.length) { root.append(h('div','deck-empty',t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
   for (const item of data.queue) {
