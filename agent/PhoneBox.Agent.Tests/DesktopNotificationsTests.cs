@@ -40,6 +40,28 @@ public class DesktopNotificationsTests
     }
 
     [Fact]
+    public void ABodyLineThatLooksLikeTheActionsArrayStaysInTheBody()
+    {
+        var lines = new List<string>
+        {
+            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+            "    string \"TestApp\"",
+            "    uint32 0",
+            "    string \"\"",
+            "    string \"Title\"",
+            "    string \"first",
+            "    array [",
+            "last\"",
+        };
+        // read so far, the call is not complete: the line inside the body is no actions array
+        Assert.Null(DesktopNotifications.ParseNotifyCall(lines));
+        lines.AddRange(["    array [", "    ]", "    array [", "    ]", "    int32 -1"]);
+        var result = DesktopNotifications.ParseNotifyCall(lines);
+        Assert.NotNull(result);
+        Assert.Equal("first\n    array [\nlast", result.Body);
+    }
+
+    [Fact]
     public void ParseNotifyCallExtractsCorrectValuesFromMultipleLines()
     {
         var lines = new List<string>

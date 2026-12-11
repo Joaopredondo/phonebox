@@ -635,6 +635,50 @@ public class ComputerNotificationsTests
     }
 
     [Theory]
+    [InlineData("{\"computerNotifications\": false, \"libreHardwareMonitorPort\": 8099}")]
+    [InlineData("{\"computerNotifications\": {\"enabled\": true, \"apps\": \"Firefox\"}, \"libreHardwareMonitorPort\": 8099}")]
+    public void AHandEditedBadValueReadsAsOffAndTheRestOfTheFileStillLoads(string json)
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, json);
+        try
+        {
+            var config = new ConfigStore(configPath).Get();
+            Assert.False(ComputerNotifications.ShouldListen(config.ComputerNotifications));
+            Assert.Empty(config.ComputerNotifications.Apps);
+            Assert.Equal(8099, config.LibreHardwareMonitorPort); // the file was read, not left at the previous settings
+        }
+        finally { File.Delete(configPath); }
+    }
+
+    [Fact]
+    public void AnOverlongIconPathIsDroppedButTheNotificationIsNot()
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}");
+        var push = new PushStore(new MockLogger<PushStore>(), Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json"));
+        var cn = new ComputerNotifications(new ConfigStore(configPath), push, _logMock);
+        var lines = new[]
+        {
+            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+            "    string \"TestApp\"",
+            "    uint32 0",
+            "    string \"/" + new string('a', 5000) + ".png\"",
+            "    string \"Title\"",
+            "    string \"Body\"",
+            "    array:byte[]",
+            "    dict:string:variant[]",
+            "    int32 -1"
+        };
+        foreach (var line in lines) cn.OnDbusLine(line);
+        cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
+
+        var data = Assert.Single(push.Since(0)).Data!.Value;
+        Assert.Equal("Title", data.GetProperty("title").GetString());
+        Assert.Null(data.GetProperty("icon").GetString());
+    }
+
+    [Theory]
     [InlineData(false, new[] { "Firefox" }, false)]
     [InlineData(true, new string[0], false)]
     [InlineData(true, new[] { "Firefox" }, true)]

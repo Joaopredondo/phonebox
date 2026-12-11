@@ -14,6 +14,8 @@ namespace PhoneBox.Agent;
 public sealed class ComputerNotifications : IHostedService, IDisposable
 {
     private const int MaxTitle = 200, MaxText = 2000, MaxApp = 100;
+    /// <summary>The longest icon path kept with a queued notification; a longer one is dropped, the notification is not.</summary>
+    private const int MaxIcon = 4096;
     private const int MaxQueued = 50;
     /// <summary>Lines one Notify call may take before its buffer is dropped (a body can span lines).</summary>
     private const int MaxCallLines = 200;
@@ -102,6 +104,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         {
             _queue.Clear();
             _lineBuffer.Clear();
+            // a held burst count is a notification read before the switch-off too
+            _burstWindows.Clear();
         }
     }
 
@@ -173,13 +177,16 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             }
         }
 
-        // Send burst summaries (still inside lock for consistency)
+        // Send burst summaries (still inside lock for consistency). An app taken off the allow-list since gets none:
+        // its held count is dropped.
+        var current = _config.Get().ComputerNotifications;
         lock (_gate)
         {
             var nowMs = Environment.TickCount64;
             foreach (var (app, window) in _burstWindows)
             {
                 if (window.Held == 0) continue;
+                if (!Allows(current, app)) { window.Held = 0; continue; }
                 if (nowMs - window.HeldSince >= BurstWindowMs)
                 {
                     var summary = Cut(app, MaxApp);
@@ -284,6 +291,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         var title = Cut(data.Summary, MaxTitle);
         var body = Cut(data.Body, MaxText);
         var app = Cut(data.AppName, MaxApp);
+        var icon = data.AppIcon.Length <= MaxIcon ? data.AppIcon : "";
 
         lock (_gate)
         {
@@ -299,7 +307,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             }
             
             // Queue the notification without icon (icon will be loaded later, off the dbus thread)
-            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, data.AppIcon));
+            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, icon));
         }
     }
 
@@ -324,6 +332,11 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             // Must be a regular file (not symlink, device, FIFO, etc.)
             if (!fileInfo.Exists || (fileInfo.Attributes & FileAttributes.ReparsePoint) != 0)
                 return null;
+            // and reached without a link on the way: O_NOFOLLOW below only covers the last part of the path (the
+            // notifications are read on Linux only)
+            if (OperatingSystem.IsLinux())
+                for (var dir = fileInfo.Directory; dir is not null; dir = dir.Parent)
+                    if (dir.LinkTarget is not null) return null;
             
             // Check size before opening: prevent OOM from huge files or /dev/zero
             if (fileInfo.Length > NotificationIcon.MaxBytes)

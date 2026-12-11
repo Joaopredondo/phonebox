@@ -165,12 +165,16 @@ internal sealed partial class DesktopNotifications : IDisposable
         if (idLine < 0) return null;
         if (!uint.TryParse(UInt32Value().Match(lines[idLine]).Groups[1].Value, out var replacesId)) return null;
 
-        // app_icon, summary, body: from after the uint32 line up to the actions array
-        var arrayLine = -1;
+        // app_icon, summary, body: from after the uint32 line up to the actions array. A body line of its own can look
+        // like the array ("   array [" typed in the body), so each candidate is tried until the strings before it close.
         for (var i = idLine + 1; i < lines.Count; i++)
-            if (lines[i].StartsWith(indent + "array", StringComparison.Ordinal)) { arrayLine = i; break; }
-        if (arrayLine < 0) return null;
+            if (lines[i].StartsWith(indent + "array", StringComparison.Ordinal) && ParseStrings(lines, idLine, i, indent, replacesId) is { } data)
+                return data;
+        return null;
+    }
 
+    private static NotificationData? ParseStrings(IReadOnlyList<string> lines, int idLine, int arrayLine, string indent, uint replacesId)
+    {
         var starts = new List<int>();
         for (var i = idLine + 1; i < arrayLine; i++)
             if (lines[i].StartsWith(indent + "string \"", StringComparison.Ordinal)) starts.Add(i);
