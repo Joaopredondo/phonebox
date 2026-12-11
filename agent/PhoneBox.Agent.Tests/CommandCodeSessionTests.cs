@@ -57,6 +57,13 @@ public sealed class CommandCodeSessionTests : IDisposable
         File.SetUnixFileMode(path, UnixFileMode.None);
     }
 
+    private static bool CanRead(string path)
+    {
+        try { File.ReadAllBytes(path); return true; }
+        catch (UnauthorizedAccessException) { return false; }
+        catch (IOException) { return false; }
+    }
+
     /// <summary>The file readable again, so the test folder can be removed.</summary>
     private static void MakeReadable(string path)
     {
@@ -209,6 +216,8 @@ public sealed class CommandCodeSessionTests : IDisposable
         MakeUnreadable(meta);
         try
         {
+            // a process that may read any file (root, CAP_DAC_OVERRIDE) still reads it: nothing to test there
+            if (CanRead(meta)) return;
             var session = Assert.Single(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
             Assert.Null(session.Title); // the title cannot be read
             Assert.Equal("phonebox-51b466", session.Name); // but the row is still there
@@ -227,6 +236,32 @@ public sealed class CommandCodeSessionTests : IDisposable
         var config = new ConfigStore(path).Get();
         Assert.NotNull(config.CommandCode);
         Assert.False(config.CommandCode.Sessions);
+    }
+
+    [Theory]
+    [InlineData("{\"commandCode\": false, \"libreHardwareMonitorPort\": 8099}")]
+    [InlineData("{\"commandCode\": \"on\", \"libreHardwareMonitorPort\": 8099}")]
+    [InlineData("{\"commandCode\": {\"sessions\": 1, \"shareSessionTitles\": \"yes\"}, \"libreHardwareMonitorPort\": 8099}")]
+    public void AHandEditedBadValueReadsAsOffAndTheRestOfTheFileStillLoads(string json)
+    {
+        var path = Path.Combine(_root, "config.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, json);
+
+        var config = new ConfigStore(path).Get();
+        Assert.False(config.CommandCode.Sessions);
+        Assert.False(config.CommandCode.ShareSessionTitles);
+        Assert.Equal(8099, config.LibreHardwareMonitorPort); // the file was read, not left at the previous settings
+    }
+
+    [Fact]
+    public void ThePromptHistoryIsNoSessionOfItsOwn()
+    {
+        var folder = Path.Combine(_root, "commandcode", "projects", "work");
+        Write(Path.Combine(folder, "51b466ee-9e53-4d43-bf8a-98c094de2341.prompts.jsonl"),
+            "{\"type\":\"session\",\"id\":\"p\",\"timestamp\":\"" + DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "\",\"cwd\":\"/work\"}" + NL);
+
+        Assert.Empty(_monitor.ReadCommandCode(ProjectsRoot(), titles: true));
     }
 
     [Fact]

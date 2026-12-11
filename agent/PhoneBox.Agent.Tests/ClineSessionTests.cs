@@ -91,6 +91,18 @@ public sealed class ClineSessionTests : IDisposable
     }
 
     [Fact]
+    public void NoTitleIsKeptOnceTitlesAreNotSharedEvenWhenTheStoreIsGone()
+    {
+        var started = DateTimeOffset.UtcNow.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", started, "completed", "DSH Plugin Audit"));
+        Assert.Equal("DSH Plugin Audit", Assert.Single(_monitor.ReadCline(SessionsRoot(), titles: true, isAlive: _ => true)).Title);
+        Assert.True(_monitor.HasCachedClineRecord(path));
+        Directory.Delete(SessionsRoot(), recursive: true);
+        Assert.Empty(_monitor.ReadCline(SessionsRoot(), titles: false, isAlive: _ => true));
+        Assert.False(_monitor.HasCachedClineRecord(path));
+    }
+
+    [Fact]
     public void NoTitleIsKeptOnceTitlesAreNotShared()
     {
         var started = DateTimeOffset.UtcNow.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");

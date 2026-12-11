@@ -77,6 +77,7 @@ public sealed class AgentConfig
     /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
     /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
     [JsonPropertyName("commandCode")]
+    [JsonConverter(typeof(CommandCodeSectionJsonConverter))]
     public CommandCodeConfig CommandCode { get; set; } = new();
     /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
@@ -713,9 +714,11 @@ public sealed class AntigravityConfig
 public sealed class CommandCodeConfig
 {
     /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Sessions { get; set; }
     /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
     /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
 }
 
@@ -2128,6 +2131,24 @@ internal sealed class LlamaSwapSectionJsonConverter : JsonConverter<LlamaSwapCon
     }
 
     public override void Write(Utf8JsonWriter writer, LlamaSwapConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>A hand-edited "commandCode" that is not an object (false, a number, a string) reads as the defaults, both
+/// switches off; the rest of the file still loads, so an edit that turns the sessions off is not lost.</summary>
+internal sealed class CommandCodeSectionJsonConverter : JsonConverter<CommandCodeConfig>
+{
+    public override bool HandleNull => true;
+
+    public override CommandCodeConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<CommandCodeConfig>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, CommandCodeConfig value, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value, options);
 }
 

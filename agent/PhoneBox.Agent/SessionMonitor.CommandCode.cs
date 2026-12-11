@@ -83,6 +83,8 @@ public sealed partial class SessionMonitor
             {
                 // the turns file sits next to the transcript and is not a session of its own
                 if (file.EndsWith(".checkpoints.jsonl", StringComparison.OrdinalIgnoreCase)) continue;
+                // nor is the prompt history: it holds what was asked, and is never opened
+                if (file.EndsWith(".prompts.jsonl", StringComparison.OrdinalIgnoreCase)) continue;
                 found.Add((Path.GetFileNameWithoutExtension(file), file));
             }
         }
