@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Smart Stack cards that ask for attention (#1510, [Rontaro](https://github.com/Rontaro))**: a Custom HTML card
+  in a Smart Stack can call `phonebox.attention(true)` to be shown, holding rotation, and `phonebox.attention(false)`
+  to let go; the card shown before comes back. A new card setting, **Only when it asks for attention**, keeps a card out
+  of the rotation, the swipes and the dots the rest of the time. Fixes #1491.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
