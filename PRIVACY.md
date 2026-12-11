@@ -26,6 +26,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   rest of that run.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
+- **Command Code account**: if you use the Command Code quota card, the agent reads the account summary the Command Code app
+  keeps on this computer (`%APPDATA%\Command Code\app-state.json` on Windows,
+  `~/Library/Application Support/Command Code/app-state.json` on macOS): the 5-hour and weekly windows, the credits left in
+  the month, the plan and the end of the paid period. The file is only read, nothing is requested from the network, and the API
+  key in the app's `auth.json` is never touched. Both files stay on this computer; what reaches the phone are the parsed values
+  (the windows, the credits left, the plan and the end of the paid period), sent over the local link for the quota card. Nothing
+  is written to the log.
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
   `config.json` on this computer, with the topics you subscribe to. The password is write-only: the settings page never
   gets it back, and it is never sent to the phone, written to the log or shown in the connection's status. The topics
@@ -127,10 +134,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the local adb process on standard input: PhoneBox does not save it, log it or send it anywhere else, and it is not in
   any command line. adb keeps the pairing itself (in your user's `.android` folder, as for USB debugging), and while
   mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the paired phone by itself,
-  without another press of **Pair** or **Connect**. The agent never sets up or updates a phone that adb reaches over the
-  network, by address or by mDNS name, unless **Settings › Phone connection › Phone to use** names exactly that adb
-  serial; USB phones are used as before. To stop, turn Wireless debugging off on the phone, or remove this computer
-  under *Paired devices* there.
+  without another press of **Pair** or **Connect**. A phone you connect is remembered only when you tick **Remember this
+  phone** (off by default): its serial number, model name, last address and your two choices for it go into `wifi-adb-phones.json` next
+  to the config (readable only by your user on macOS and Linux; never sent anywhere). While **Reconnect remembered
+  phones automatically** is on (off by default), the agent runs `adb connect` again for a remembered phone that dropped off, asks adb for
+  its mDNS list (`adb mdns services`) to find a new port, and reads the phone's serial number over adb to make sure it
+  is the same phone; nothing else on the network is connected. The agent sets up and updates a remembered phone over
+  Wi-Fi, and any other phone that adb reaches over the network only when **Settings › Phone connection › Phone to use**
+  names exactly that adb serial; USB phones are used as before. To stop, forget the phone there, turn Wireless
+  debugging off on the phone, or remove this computer under *Paired devices* there.
 - **Claude Code conversation** (off by default): with Settings › Claude Code › "Show the conversation on the phone" on,
   tapping a Claude Code session in the sessions widget asks the agent for its last 30 messages (your prompts and
   Claude's replies, each cut at 4000 characters) and its last 12 steps. The agent reads them from that chat's file in
