@@ -17221,7 +17221,7 @@
     });
   }
 
-  // The panel's network rates in bits per second (fmtRate in main.js), written the way each language writes its bytes
+  // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
   // (English has no PANEL table: its literals are the text)
   const networkBitUnits = {
     tr: ['Kbps', 'Mbps', 'Gbps', 'bps'],
