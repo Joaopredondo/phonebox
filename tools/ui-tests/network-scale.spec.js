@@ -150,3 +150,21 @@ test('network speed units save in Settings and apply to network widgets', async 
   await page.goto('/panel/');
   await expect(readings).toHaveText(Array(3).fill(/\b[KMG]?B\/s$/));
 });
+
+test('bits per second are written the way the language writes its bytes', async ({ page }) => {
+  await page.goto('/panel/');
+  const result = await page.evaluate(async () => {
+    const { cfg, fmtRate } = await import('/panel/main.js');
+    cfg.display.networkSpeedUnit = 'bits';
+    const read = (lang) => { window.PhoneBoxI18n.setLang(lang); return [1000, 2e6, 3e8, 100].map((b) => fmtRate(b).join(' ')); };
+    const out = { en: read('en'), ru: read('ru'), de: read('de') };
+    cfg.display.networkSpeedUnit = 'bytes';
+    out.ruBytes = read('ru');
+    window.PhoneBoxI18n.setLang('en');
+    return out;
+  });
+  expect(result.en).toEqual(['8 Kbps', '16.0 Mbps', '2.4 Gbps', '800 bps']);
+  expect(result.ru).toEqual(['8 Кбит/с', '16.0 Мбит/с', '2.4 Гбит/с', '800 бит/с']);
+  expect(result.de).toEqual(['8 kbit/s', '16.0 Mbit/s', '2.4 Gbit/s', '800 bit/s']);
+  expect(result.ruBytes[0]).toBe('1 КБ/с');
+});

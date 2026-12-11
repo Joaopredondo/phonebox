@@ -17221,6 +17221,37 @@
     });
   }
 
+  // The panel's network rates in bits per second (fmtRate in main.js), written the way each language writes its bytes
+  // (English has no PANEL table: its literals are the text)
+  const networkBitUnits = {
+    tr: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    de: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    fr: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    es: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    it: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pt: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    'pt-BR': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ro: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    nl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ru: ['Кбит/с', 'Мбит/с', 'Гбит/с', 'бит/с'],
+    el: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    vi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    zh: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ja: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ko: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    id: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    th: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    uk: ['Кбіт/с', 'Мбіт/с', 'Гбіт/с', 'біт/с'],
+    hi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    cs: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ar: ['Kbit/ث', 'Mbit/ث', 'Gbit/ث', 'bit/ث'],
+    'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+  };
+  for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
+    PANEL[lang] = { ...PANEL[lang], Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit };
+  }
+
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';
