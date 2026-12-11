@@ -140,7 +140,8 @@ public sealed partial class SessionMonitor
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(meta));
-            if (CommandCodeStr(doc.RootElement, "title") is { Length: > 0 } title) return CommandCodeClean(title);
+            // a title of only spaces is no title: the row keeps its short name
+            if (CommandCodeStr(doc.RootElement, "title") is { } title && !string.IsNullOrWhiteSpace(title)) return CommandCodeClean(title);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         return null;
