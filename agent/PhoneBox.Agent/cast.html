@@ -80,7 +80,9 @@ const SEND_MS = 5000;     // a request to the agent that takes longer is given u
 const RATE_MS = 5000;     // how often a share looks again at this camera's pictures a second in the settings
 let fps = 5, stream = null, track = null, grabber = null, label = '';
 let wanted = false, busy = false, lastAsk = 0, problem = '';
-let lastRate = 0, reading = false, pace = 0; // pace: the ticker's interval now (0 = stopped)
+let lastRate = 0, pace = 0; // pace: the ticker's interval now (0 = stopped)
+let rateRead = null; // the share's rate read on its way, cancelled by Stop
+let trackFps = 0;    // the rate the shared track was last asked for
 // one number per share: a picture or an answer that belongs to an earlier share (stopped meanwhile) is dropped
 let session = 0;
 let pending = null; // the request on its way, cancelled by Stop
@@ -105,12 +107,17 @@ function say() {
 }
 
 // this camera's pictures a second, from the panel's own view of the settings
-async function readRate() {
+// Given up after SEND_MS like a picture, so one stuck read cannot stop the rate from being followed
+async function readRate(abort = new AbortController()) {
+  const timer = setTimeout(() => abort.abort(), SEND_MS);
   try {
-    const r = await fetch('/api/config', { cache: 'no-store' });
+    const r = await fetch('/api/config', { cache: 'no-store', signal: abort.signal });
     const cam = ((await r.json()).config?.cameras || []).find((c) => c.id === id);
     if (cam?.fps) fps = Math.min(10, Math.max(1, cam.fps));
-  } catch (_) {}
+  } catch (_) {
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // One request to the agent: a picture (when one is wanted), or none just to ask whether one is. Gives the problem to
@@ -162,11 +169,18 @@ function tick(ms) {
 
 // Reads the rate again while a share goes on, so a change saved in the settings is followed without choosing again
 function followRate(mine) {
-  if (reading) return;
-  reading = true; lastRate = Date.now();
-  readRate().finally(() => {
-    reading = false;
-    if (mine === session && track) tick(Math.round(1000 / fps));
+  if (rateRead) return;
+  const abort = rateRead = new AbortController();
+  lastRate = Date.now();
+  readRate(abort).then(() => {
+    if (rateRead === abort) rateRead = null; // a newer share's read is its own
+    if (mine !== session || !track) return;
+    tick(Math.round(1000 / fps));
+    // the track was captured at the old rate: ask it for the new one, or its frames would not get fresher
+    if (fps !== trackFps) {
+      trackFps = fps;
+      track.applyConstraints({ frameRate: { ideal: fps, max: 10 } }).catch(() => {});
+    }
   });
 }
 
@@ -201,6 +215,7 @@ function stop() {
   session++;
   tick(0);
   pending?.abort(); pending = null; busy = false; // a request still on its way must not hold up the next share
+  rateRead?.abort(); rateRead = null;
   stream?.getTracks().forEach((x) => x.stop());
   stream = track = grabber = null; wanted = false; label = '';
   $('preview').srcObject = null; $('stage').hidden = $('cropRow').hidden = true;
@@ -212,9 +227,10 @@ $('choose').onclick = async () => {
   if (!navigator.mediaDevices?.getDisplayMedia) { problem = 'cast.unsupported'; say(); return; }
   // straight from the click, with no wait before it: the browser opens its picker only right after a click
   let next;
+  const asked = fps;
   try {
     next = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'browser', frameRate: { ideal: fps, max: 10 } },
+      video: { displaySurface: 'browser', frameRate: { ideal: asked, max: 10 } },
       audio: false, // the tab's sound keeps playing on this computer
       preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'exclude',
     });
@@ -229,7 +245,7 @@ $('choose').onclick = async () => {
   }
   stop();
   problem = '';
-  stream = next; track = next.getVideoTracks()[0];
+  stream = next; track = next.getVideoTracks()[0]; trackFps = asked;
   // Chrome names a shared tab by an internal address, not its title: then the camera's own word for it
   label = track.label && !/^[a-z-]+:\/\//.test(track.label) ? track.label : t('s.camera.tabName');
   grabber = typeof ImageCapture === 'function' ? new ImageCapture(track) : null;
