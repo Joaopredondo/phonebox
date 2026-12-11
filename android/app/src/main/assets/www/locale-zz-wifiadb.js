@@ -1125,7 +1125,30 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.unreachable": "گوشی در آن نشانی پاسخی نداد. نشانی IP، پورت و شبکه را بررسی کنید.",
       "s.conn.wifiErr.notPaired": "گوشی اتصال را رد کرد. ابتدا این رایانه را جفت کنید.",
       "s.conn.wifiErr.pairFailed": "جفت‌سازی ناموفق بود. کد جدیدی روی گوشی باز و پورت جفت‌سازی را بررسی کنید.",
-      "s.conn.wifiErr.connectFailed": "اتصال ناموفق بود. نشانی و پورت صفحه اصلی Wireless debugging را بررسی کنید."
+      "s.conn.wifiErr.connectFailed": "اتصال ناموفق بود. نشانی و پورت صفحه اصلی Wireless debugging را بررسی کنید.",
+      "s.conn.wifiConnectedOnly": "متصل شد. به خاطر سپرده نشده است، پس ایجنت خودش دوباره به آن وصل نمی‌شود. برای استفاده از این گوشی، آن را در «گوشی مورد استفاده» انتخاب کنید.",
+      "s.conn.wifiAuto": "اتصال دوباره خودکار گوشی‌های به خاطر سپرده‌شده",
+      "s.conn.wifiAutoHint": "گوشی‌ای که با تیک «این گوشی را به خاطر بسپار» وصل شود به خاطر سپرده می‌شود. وقتی اتصالش قطع شود یا Wireless debugging پورت جدیدی بگیرد، ایجنت پس از بررسی شماره سریال آن خودش دوباره وصلش می‌کند.",
+      "s.conn.wifiRemember": "این گوشی را به خاطر بسپار",
+      "s.conn.wifiPhones": "گوشی‌های به خاطر سپرده‌شده",
+      "s.conn.wifiNone": "هنوز هیچ گوشی‌ای به خاطر سپرده نشده است. یکی را در بالا وصل کنید.",
+      "s.conn.wifiPrefer.auto": "خودکار (USB وقتی وصل است)",
+      "s.conn.wifiPrefer.usb": "فقط USB",
+      "s.conn.wifiPrefer.wifi": "ترجیح Wi-Fi",
+      "s.conn.wifiPhoneAuto": "اتصال دوباره",
+      "s.conn.wifiDisconnect": "قطع اتصال",
+      "s.conn.wifiForget": "فراموش کردن",
+      "s.conn.wifiState.connected": "متصل",
+      "s.conn.wifiState.off": "متصل نیست",
+      "s.conn.wifiState.discovering": "در حال جستجو…",
+      "s.conn.wifiState.connecting": "در حال اتصال…",
+      "s.conn.wifiState.reconnecting": "در حال اتصال دوباره…",
+      "s.conn.wifiState.authFailed": "رد شد: دوباره جفت کنید",
+      "s.conn.wifiState.identityMismatch": "دستگاه دیگری پاسخ داد",
+      "s.conn.wifiRetry": "تلاش بعدی تا {n} ثانیه دیگر",
+      "s.conn.wifiErr.identityMismatch": "دستگاه دیگری در نشانی به خاطر سپرده‌شده پاسخ داد. دوباره به گوشی وصل شوید.",
+      "s.conn.wifiErr.saveFailed": "تغییر ذخیره نشد، پس چیزی عوض نشد. بررسی کنید که پوشه تنظیمات PhoneBox قابل نوشتن باشد.",
+      "s.conn.unauthorized": "برای استفاده از گوشی، اشکال‌زدایی USB را روی آن مجاز کنید: {serials}"
     }
   }
 }));
