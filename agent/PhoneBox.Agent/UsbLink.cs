@@ -96,6 +96,49 @@ public sealed partial class UsbLink(int port, string pin)
         _blockedSerials[serial] = deviceId;
         _wireless.TryRemove(serial, out _);
         Forget(serial);
+        SaveBlocked();
+    }
+
+    private string? _blockedFile;
+    private readonly object _blockedFileLock = new();
+
+    /// <summary>
+    /// Keeps the blocked USB serials in <paramref name="path"/>, so a disconnected phone's USB key stays refused after
+    /// an agent restart, not only until the cable is pulled. Loads the serials saved there whose phone
+    /// <paramref name="stillBlocked"/> still names (a phone allowed again by editing the config is dropped).
+    /// </summary>
+    public void UseBlockedFile(string path, Func<string, bool> stillBlocked)
+    {
+        _blockedFile = path;
+        try
+        {
+            if (File.Exists(path)
+                && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) is { } saved)
+                foreach (var (serial, id) in saved)
+                    if (!string.IsNullOrWhiteSpace(serial) && PhoneRegistry.IsValidId(id) && stillBlocked(id))
+                        _blockedSerials[serial] = id;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+        SaveBlocked();
+    }
+
+    internal bool IsSerialBlocked(string serial) => _blockedSerials.ContainsKey(serial);
+
+    private void SaveBlocked()
+    {
+        if (_blockedFile is not { } path) return;
+        try
+        {
+            lock (_blockedFileLock)
+            {
+                var snapshot = _blockedSerials.ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal);
+                if (snapshot.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
+                var tmp = path + ".tmp";
+                AppPaths.WriteAllTextPrivate(tmp, System.Text.Json.JsonSerializer.Serialize(snapshot));
+                File.Move(tmp, path, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Forgets and blocks any USB serial known to belong to <paramref name="deviceId"/> until re-allowed.</summary>
@@ -122,6 +165,7 @@ public sealed partial class UsbLink(int port, string pin)
         foreach (var (serial, id) in _blockedSerials)
             if (string.Equals(id, deviceId, StringComparison.Ordinal))
                 _blockedSerials.TryRemove(new KeyValuePair<string, string>(serial, id));
+        SaveBlocked();
     }
 
     /// <summary>Forgets the keys of phones that are no longer attached.</summary>

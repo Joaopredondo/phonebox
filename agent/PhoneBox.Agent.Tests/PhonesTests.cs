@@ -138,6 +138,52 @@ public class PhonesTests
     }
 
     [Fact]
+    public void BlockedUsbSerialsSurviveAnAgentRestartUntilAllowed()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"phonebox-blocked-usb-{Guid.NewGuid():N}.json");
+        const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+        var blockedIds = new HashSet<string> { "phoneA1" };
+        try
+        {
+            var usb = new UsbLink(8767, "unused");
+            usb.UseBlockedFile(file, blockedIds.Contains);
+            usb.SetKey("serial-a", key);
+            usb.RememberDevice($"Bearer {key}", "phoneA1");
+            usb.ForgetDevice("phoneA1");
+            Assert.True(File.Exists(file));
+
+            // a new agent (restart) reads the file: the serial's key is refused again
+            var restarted = new UsbLink(8767, "unused");
+            restarted.UseBlockedFile(file, blockedIds.Contains);
+            Assert.True(restarted.IsSerialBlocked("serial-a"));
+            restarted.SetKey("serial-a", key);
+            Assert.False(restarted.HasKey("serial-a"));
+
+            // a phone no longer blocked in the config (edited by hand) is dropped when loading
+            blockedIds.Clear();
+            var edited = new UsbLink(8767, "unused");
+            edited.UseBlockedFile(file, blockedIds.Contains);
+            Assert.False(edited.IsSerialBlocked("serial-a"));
+            Assert.False(File.Exists(file));
+
+            // Allow clears the saved serial too
+            blockedIds.Add("phoneA1");
+            File.WriteAllText(file, "{\"serial-a\":\"phoneA1\"}");
+            var again = new UsbLink(8767, "unused");
+            again.UseBlockedFile(file, blockedIds.Contains);
+            again.AllowDevice("phoneA1");
+            var afterAllow = new UsbLink(8767, "unused");
+            afterAllow.UseBlockedFile(file, blockedIds.Contains);
+            afterAllow.SetKey("serial-a", key);
+            Assert.True(afterAllow.HasKey("serial-a"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void DisconnectRejectsWhenMaxBlockedPhonesReachedWithoutDroppingPhone()
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonebox-block-cap-{Guid.NewGuid():N}.json");
