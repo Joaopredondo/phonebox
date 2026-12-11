@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Phone music on Windows and Linux, and a Now playing source (#1572, [guelfi](https://github.com/guelfi))**: the page
+  overview offers **Phone music** where there is no Mac phone bridge, to turn on the phone's own music in Now playing.
+  A new **Source** option on Now playing picks Auto (computer first), Auto (phone first), Phone only or Computer only,
+  and a tap on the computer | phone switch is kept per widget. The phone's song still stays on the phone.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
