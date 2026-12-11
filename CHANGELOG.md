@@ -6,6 +6,19 @@
   swipe turns the page** (off by default), a quick sideways swipe inside its frame turns the page and wraps at either
   end like a swipe on the pager, which never sees touches in the frame. A part of the page with its own `touch-action`,
   a form control, a box that scrolls sideways or a gesture the page cancels keeps its swipe.
+- **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
+  **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
+  default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
+  countdown stay, and it covers every agent (#1379).
+- **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
+  can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
+  feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
+  the one next to it needs its currency; cross rates go through USD, and each quote names its source and observation date.
+- **Browser extensions may send a tab to the Camera widget (#1579, [robsonbaioco](https://github.com/robsonbaioco))**:
+  **Settings › General › Cameras › Browser extensions allowed to send a tab** takes extension IDs, empty by default.
+  A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
+  under the same rules as the **Share a tab** page and with no sharing bar in the browser; clearing the list or turning
+  the screen switch off shuts it out at once. PhoneBox ships no extension and trusts none by itself (#1570).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as

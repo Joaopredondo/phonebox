@@ -104,7 +104,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -182,7 +182,11 @@ export async function safeFetch(url, opts = {}) {
     if (!opts.signal?.aborted && typeof url === 'string' && url.startsWith('https://')) {
       return await fetch(`${API}/proxy?url=${encodeURIComponent(url)}`, {
         ...opts,
-        headers: { ...(opts.headers || {}), ...PANEL_HEADERS },
+        headers: {
+          ...(opts.headers || {}), ...PANEL_HEADERS,
+          ...(/^https:\/\/(?:www\.cbr\.ru|api\.bcra\.gob\.ar|totoro\.banrep\.gov\.co)\//i.test(url)
+            ? { 'X-PhoneBox-Timeout': '20000' } : {}),
+        },
       });
     }
     throw e;
@@ -1542,6 +1546,7 @@ export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
   claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
+  commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
@@ -2279,7 +2284,9 @@ let armedAt = 0;
 // sends the decision. Decisions that are not held back pass straight through.
 function confirmGate(btnId, decision) {
   const a = approvals[0];
-  const risk = a && (a.kind === 'permission' || !a.kind) && !!a.highRisk;
+  // display.confirmHighRiskSecondTap (on by default): off skips only this gate; banner and countdown stay
+  const risk = a && (a.kind === 'permission' || !a.kind) && !!a.highRisk
+    && cfg.display?.confirmHighRiskSecondTap !== false;
   if (!a || !risk) { decide(decision); return; }
   const btn = $(btnId);
   const plain = () => { btn.textContent = t(btnId === 'apAlways' ? 'panel.allowAlways' : 'panel.allow'); };
@@ -2304,7 +2311,8 @@ function confirmGate(btnId, decision) {
 // ordinary question's answers are never held back.
 function confirmGateChoice(btn, o) {
   const a = approvals[0];
-  const gated = a && !!a.highRisk && /^approve/.test(o.value || '');
+  const gated = a && !!a.highRisk && /^approve/.test(o.value || '')
+    && cfg.display?.confirmHighRiskSecondTap !== false;
   if (!gated) { decide('answer', o.value, o.label || o.value); return; }
   if (confirmArmed === null && !submitting.has(a.id)) {
     armedAt = Date.now();
