@@ -142,6 +142,13 @@ public sealed partial class QuotaMonitor
             var body = await res.Content.ReadAsStringAsync(ct);
             var plan = await ClinePlan(credentials.Token, nowMs, ct);
             var reply = ClineQuota.ParseBalance(body, plan);
+            if (reply.Error == "failed")
+            {
+                // Cline answered, but with "success": false: an error from Cline, not a reply this version misreads
+                log.LogDebug("cline quota: the reply says the request failed");
+                _cline = KeepCline("Could not fetch quota (Cline reported an error)");
+                return (ClineResult.Failed, null);
+            }
             if (reply.Reading is not { } reading)
             {
                 log.LogDebug("cline quota: {Msg}", reply.Error ?? "unrecognized reply");

@@ -96,7 +96,8 @@ public sealed class ClineQuotaTests : IDisposable
     [Fact]
     public void TheBalanceIsReadAsDollars()
     {
-        var reply = ClineQuota.ParseBalance("{\"balance\":12400000,\"userId\":\"usr-01TEST\"}", "Pro");
+        // Cline's API wraps every reply as {"success":true,"data":{...}}
+        var reply = ClineQuota.ParseBalance("{\"success\":true,\"data\":{\"balance\":12400000,\"userId\":\"usr-01TEST\"}}", "Pro");
         Assert.NotNull(reply.Reading);
         Assert.Equal("$12.40 left", reply.Reading!.Value.Plan);
         Assert.Equal("Pro", reply.Reading.Value.Extra);
@@ -104,15 +105,50 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public void TheBareBalanceIsReadToo()
+    {
+        var reply = ClineQuota.ParseBalance("{\"balance\":12400000,\"userId\":\"usr-01TEST\"}");
+        Assert.Equal("$12.40 left", reply.Reading!.Value.Plan);
+    }
+
+    [Fact]
     public void ABadReplyIsNoReading()
     {
         Assert.Null(ClineQuota.ParseBalance("not json").Reading);
         Assert.Null(ClineQuota.ParseBalance("{\"balance\":\"12\"}").Reading);
+        Assert.Null(ClineQuota.ParseBalance("{\"success\":true,\"data\":{\"balance\":\"12\"}}").Reading);
+        Assert.Null(ClineQuota.ParseBalance("{\"success\":true}").Reading);
+    }
+
+    [Fact]
+    public void AFailedReplyIsAnErrorNotABalance()
+    {
+        // "success": false is Cline's own error, even when the reply carries something that looks like a balance
+        var reply = ClineQuota.ParseBalance("{\"success\":false,\"error\":\"Unauthorized\",\"data\":{\"balance\":1}}");
+        Assert.Null(reply.Reading);
+        Assert.Equal("failed", reply.Error);
+        Assert.Null(ClineQuota.ParsePlanName("{\"success\":false,\"data\":{\"plan\":{\"name\":\"Pro\"}}}"));
+    }
+
+    [Fact]
+    public async Task AFailedReplyShowsAnErrorOnTheCard()
+    {
+        WriteSignIn();
+        var (agent, http, _) = Agent();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
+            ? Json("{\"success\":false,\"error\":\"boom\"}")
+            : Json("{\"success\":false,\"error\":\"boom\"}");
+        await agent.ClineTickAsync(Now, default);
+
+        var cline = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline");
+        Assert.Equal("Could not fetch quota (Cline reported an error)", cline.Error);
+        Assert.DoesNotContain("boom", cline.Error, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ThePlanNameIsRead()
     {
+        Assert.Equal("Max", ClineQuota.ParsePlanName("{\"success\":true,\"data\":{\"plan\":{\"displayName\":\"Max\"}}}"));
         Assert.Equal("Pro", ClineQuota.ParsePlanName("{\"plan\":{\"displayName\":\"Pro\"},\"currentPeriodEnd\":\"2027-01-01T00:00:00Z\"}"));
         Assert.Equal("Pro", ClineQuota.ParsePlanName("{\"plan\":{\"name\":\"Pro\"}}"));
         Assert.Null(ClineQuota.ParsePlanName("{\"plan\":{}}"));
@@ -124,8 +160,8 @@ public sealed class ClineQuotaTests : IDisposable
         WriteSignIn();
         var (agent, http, log) = Agent();
         http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
-            ? Json("{\"plan\":{\"displayName\":\"Pro\"}}")
-            : Json("{\"balance\":12400000,\"userId\":\"usr-01TEST\"}");
+            ? Json("{\"success\":true,\"data\":{\"plan\":{\"displayName\":\"Pro\"}}}")
+            : Json("{\"success\":true,\"data\":{\"balance\":12400000,\"userId\":\"usr-01TEST\"}}");
         await agent.ClineTickAsync(Now, default);
 
         var cline = Assert.Single(agent.Snapshot(Now), p => p.Id == "cline");

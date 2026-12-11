@@ -85,8 +85,10 @@ internal static class ClineQuota
     internal static string BalancePath(string accountId) => "/users/" + Uri.EscapeDataString(accountId) + "/balance";
 
     /// <summary>
-    /// The balance reply: <c>{"balance": number, "userId": string}</c>. The balance is in millionths of a dollar, so
+    /// The balance reply: <c>{"success": true, "data": {"balance": number, "userId": string}}</c> (the bare
+    /// <c>{"balance": ...}</c> is read too). The balance is in millionths of a dollar, as the Cline CLI divides it, so
     /// the card shows the dollars left. The plan name comes from the plan reply and goes in the line under the card.
+    /// A reply with <c>"success": false</c> is an error ("failed"), never a balance.
     /// </summary>
     internal static Reply ParseBalance(string json, string? planName = null)
     {
@@ -95,8 +97,9 @@ internal static class ClineQuota
         catch (JsonException) { return new Reply(null, "unrecognized"); }
         using (doc)
         {
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return new Reply(null, "unrecognized");
-            if (Finite(Prop(doc.RootElement, "balance")) is not { } balance) return new Reply(null, "unrecognized");
+            if (Unwrap(doc.RootElement) is not { } data) return new Reply(null, "failed");
+            if (data.ValueKind != JsonValueKind.Object) return new Reply(null, "unrecognized");
+            if (Finite(Prop(data, "balance")) is not { } balance) return new Reply(null, "unrecognized");
             var usd = balance / (double)Unit;
             var plan = "$" + usd.ToString("0.00", CultureInfo.InvariantCulture) + " left";
             return new Reply(new Reading([], planName, plan), null);
@@ -104,8 +107,9 @@ internal static class ClineQuota
     }
 
     /// <summary>
-    /// The plan reply: <c>{"plan": {"displayName": ..., "name": ...}, ...}</c>. Only the name of the plan is read; the
-    /// period it runs to is not shown.
+    /// The plan reply: <c>{"success": true, "data": {"plan": {"displayName": ..., "name": ...}, ...}}</c> (or the same
+    /// without the wrapper). Only the name of the plan is read; the period it runs to is not shown. A reply with
+    /// <c>"success": false</c> has no plan.
     /// </summary>
     internal static string? ParsePlanName(string json)
     {
@@ -114,7 +118,8 @@ internal static class ClineQuota
         catch (JsonException) { return null; }
         using (doc)
         {
-            var plan = Prop(doc.RootElement, "plan");
+            if (Unwrap(doc.RootElement) is not { } data) return null;
+            var plan = Prop(data, "plan");
             if (plan.ValueKind != JsonValueKind.Object) return null;
             foreach (var name in new[] { "displayName", "name", "id" })
             {
@@ -123,6 +128,22 @@ internal static class ClineQuota
             }
             return null;
         }
+    }
+
+    /// <summary>
+    /// Cline's API wraps a reply as <c>{"success": true, "data": {...}}</c>, the way the Cline CLI's account service
+    /// reads it: with a boolean <c>success</c> the reply is <c>data</c>, and <c>"success": false</c> is an error (null).
+    /// A reply without the wrapper is read as it is.
+    /// </summary>
+    internal static JsonElement? Unwrap(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("success", out var success)) return root;
+        return success.ValueKind switch
+        {
+            JsonValueKind.True => Prop(root, "data"),
+            JsonValueKind.False => null,
+            _ => root,
+        };
     }
 
     private static JsonElement Prop(JsonElement e, string name) =>
