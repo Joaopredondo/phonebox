@@ -1335,7 +1335,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cline.sessions": "نمایش جلسه‌های Cline",
       "s.cline.shareSessionTitles": "نمایش عنوان جلسه‌های Cline روی گوشی (Cline برای هر جلسه عنوانی می‌نویسد)",
       "s.camera.extensions": "افزونه‌های مرورگر مجاز به فرستادن زبانه (در هر خط یک شناسه)",
-      "s.camera.extensionsHint": "خالی است مگر اینکه یکی اضافه کنید. افزونه‌ای که با شناسه‌اش (همان‌طور که chrome://extensions نشان می‌دهد) فهرست شود می‌تواند فقط روی همین رایانه به دوربین‌های زبانه مرورگر تصویر بفرستد و نام آن‌ها را بخواند و کار دیگری نمی‌تواند بکند: نه تنظیمات، نه دوربین‌های دیگر و نه گوشی. فقط افزونه‌ای را فهرست کنید که خودتان نصب کرده‌اید و به آن اعتماد دارید؛ برای بستن راه آن، خطش را پاک کنید."
+      "s.camera.extensionsHint": "خالی است مگر اینکه یکی اضافه کنید. افزونه‌ای که با شناسه‌اش (همان‌طور که chrome://extensions نشان می‌دهد) فهرست شود می‌تواند فقط روی همین رایانه به دوربین‌های زبانه مرورگر تصویر بفرستد و نام آن‌ها را بخواند و کار دیگری نمی‌تواند بکند: نه تنظیمات، نه دوربین‌های دیگر و نه گوشی. فقط افزونه‌ای را فهرست کنید که خودتان نصب کرده‌اید و به آن اعتماد دارید؛ برای بستن راه آن، خطش را پاک کنید.",
+      "s.approvals.confirmHighRiskSecondTap": "تأیید «اجازه» پرخطر با ضربه دوم"
     },
     "catalog": {
       "1": "۱",
@@ -2158,7 +2159,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Tap to speak freely to this user's Home Assistant and show its spoken reply.": "ضربه بزنید تا آزادانه با Home Assistant این کاربر صحبت کنید و پاسخ گفتاری آن را ببینید.",
       "Speak the Home Assistant response on the phone": "خواندن پاسخ Home Assistant روی گوشی",
       "Allow voice requests to Home Assistant from the phone": "اجازه درخواست‌های صوتی به Home Assistant از گوشی",
-      "Z.ai": "Z.ai"
+      "Z.ai": "Z.ai",
+      "Unavailable currencies": "ارزهای ناموجود",
+      "Enable Bank of Russia rates (RUB)": "فعال کردن نرخ‌های بانک روسیه (RUB)",
+      "Enable BCRA rates (ARS)": "فعال کردن نرخ‌های BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "فعال کردن TRM بانک جمهوری کلمبیا (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "نرخ‌های ECB با نرخ‌های مرجع اختیاری CBR، BCRA و TRM کلمبیا، تغییر روزانه و روند ۳۰ روزه.",
+      "Provider disabled or pair unavailable": "ارائه‌دهنده غیرفعال است یا جفت ارز در دسترس نیست",
+      "No rate data": "داده نرخی نیست"
     },
     "panel": {
       "Equalizer": "اکولایزر",
@@ -2625,7 +2633,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quota almost used up": "سهمیه تقریباً تمام شده است",
       "The computer is hot!": "رایانه داغ است!",
       "Listening to the computer…": "در حال گوش دادن به رایانه…",
-      "Character not found: {name}": "شخصیت پیدا نشد: {name}"
+      "Character not found: {name}": "شخصیت پیدا نشد: {name}",
+      "Provider disabled or pair unavailable": "ارائه‌دهنده غیرفعال است یا جفت ارز در دسترس نیست",
+      "No rate data": "داده نرخی نیست"
     }
   }
 });
