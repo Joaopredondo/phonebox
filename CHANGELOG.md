@@ -4,9 +4,6 @@
 
 - Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
   [muditdua](https://github.com/muditdua)).
-- AOD can be left with a TV remote or a keyboard (part of #1321): an arrow, Enter (a remote's centre button), Space,
-  Escape, Backspace or Back shows the Exit AOD button and focuses it; Enter on it, or Escape/Backspace/Back again,
-  brings the page back. Before, only a tap could show it.
 
 ## 0.10.13 — 2026-12-05
 
