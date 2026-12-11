@@ -6,6 +6,11 @@
   **Extra addresses**, private LAN or Tailscale IPv4 addresses for a PC behind a second router or NAT. They are offered
   to the phone before the detected addresses, in pairing over USB and in the Wi-Fi pairing QR code; up to 6 are kept,
   and the list stays within the 8 addresses the phone reads, so a detected address is always among them.
+- **Browser extensions may send a tab to the Camera widget (#1579, [robsonbaioco](https://github.com/robsonbaioco))**:
+  **Settings › General › Cameras › Browser extensions allowed to send a tab** takes extension IDs, empty by default.
+  A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
+  under the same rules as the **Share a tab** page and with no sharing bar in the browser; clearing the list or turning
+  the screen switch off shuts it out at once. PhoneBox ships no extension and trusts none by itself (#1570).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
