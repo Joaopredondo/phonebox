@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Less idle work on macOS (#1555, [LorenzoAccettabile](https://github.com/LorenzoAccettabile))**: Mac
+  temperatures are read every 30 s instead of every 2 s unless a widget on an enabled page or an enabled rule needs
+  them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
+  MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
+  isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
