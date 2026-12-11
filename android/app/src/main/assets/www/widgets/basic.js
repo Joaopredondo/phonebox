@@ -1225,7 +1225,7 @@ W.sessions = {
         const sessions = D.work?.sessions;
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; if (openDetail) { const d = openDetail; openDetail = null; d.dismiss(); } return; }
+        if (!sessions) { if (light) light.hidden = true; return; }
         // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
         // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
         // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
@@ -1304,12 +1304,12 @@ W.sessions = {
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
         // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
-        // removed (title sharing turned off) closes the dialog instead of keeping the stale title
+        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
+        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
         if (openDetail) {
           const s = sessions.find((x) => x.id === openDetail.id);
-          if (!s) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
         }
       },
     };
