@@ -17,6 +17,7 @@ test('the index groups every general setting under its area', async ({ page }) =
   // One row per card in the DOM, and each row sits in the area its card declares.
   await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
+  await expect(page.locator('#nav .idx-group[data-area="system"] a[data-slug="localPort"]')).toHaveCount(1);
 });
 
 test('every card declares its area, so a new card cannot drop out of the index', async ({ page }) => {
