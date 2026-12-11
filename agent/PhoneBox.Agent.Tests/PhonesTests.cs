@@ -134,6 +134,38 @@ public class PhonesTests
         {
             PhoneRegistry.Remove(id);
             File.Delete(path);
+            File.Delete(path + ".bak"); // the save keeps a backup next to the config
+        }
+    }
+
+    [Fact]
+    public void AMalformedBlockedPhoneEntryIsSkippedWithoutLosingTheConfig()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-block-bad-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{\"blockedPhoneIds\":[\"phone1\",7,null,{\"x\":1},\"phone2\"],\"lan\":{\"enabled\":true,\"token\":\"kept-token\"}}");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Equal(["phone1", "phone2"], store.Get().BlockedPhoneIds);
+            Assert.Equal("kept-token", store.Get().Lan.Token);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ARegisteredKeyIsGoneAfterItsSerialIsBlockedWhateverTheOrder()
+    {
+        const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+        for (var round = 0; round < 200; round++)
+        {
+            var usb = new UsbLink(8767, "unused");
+            usb.SetKey("serial-a", key);
+            usb.RememberDevice($"Bearer {key}", "phoneA1");
+            var register = Task.Run(() => usb.SetKey("serial-a", key));
+            var block = Task.Run(() => usb.ForgetDevice("phoneA1"));
+            Task.WaitAll(register, block);
+            Assert.False(usb.HasKey("serial-a"));
+            Assert.Equal(UsbLink.Access.Unauthorized, usb.Authorize("GET", "/api/state", "", $"Bearer {key}"));
         }
     }
 
@@ -199,6 +231,8 @@ public class PhonesTests
             var store = new ConfigStore(path);
             PhoneRegistry.Touch(extraId, "Pixel 8", "Wi-Fi");
 
+            // a stale page is told to reload (409) before the cap is judged
+            Assert.Equal(409, PhoneAccess.SetBlocked(store, extraId, blocked: true, expectedVersion: 1).Status);
             var rejected = PhoneAccess.SetBlocked(store, extraId, blocked: true);
             Assert.Equal(400, rejected.Status);
             Assert.Equal(AgentConfig.MaxBlockedPhones, store.Get().BlockedPhoneIds.Count);
@@ -215,6 +249,7 @@ public class PhonesTests
         {
             PhoneRegistry.Remove(extraId);
             File.Delete(path);
+            File.Delete(path + ".bak");
         }
     }
 

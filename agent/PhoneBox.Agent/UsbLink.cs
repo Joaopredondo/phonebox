@@ -41,6 +41,12 @@ public sealed partial class UsbLink(int port, string pin)
     /// </summary>
     private readonly ConcurrentDictionary<string, string> _wireless = new();
     private int _unknownKey;
+    /// <summary>
+    /// Registering a key and blocking its serial are one step each under this lock: an adb refresh that checked the
+    /// block must not write its key back after a Disconnect removed it (both <see cref="_keys"/> and
+    /// <see cref="_wireless"/>).
+    /// </summary>
+    private readonly Lock _registration = new();
 
     /// <summary>A free loopback port for the tunnel, picked at start.</summary>
     public static int FreeLoopbackPort()
@@ -65,9 +71,12 @@ public sealed partial class UsbLink(int port, string pin)
 
     public void SetKey(string serial, string key)
     {
-        if (_blockedSerials.ContainsKey(serial)) return;
-        _keys[serial] = key;
-        if (AgentConfig.IsNetworkSerial(serial)) _wireless[serial] = key;
+        lock (_registration)
+        {
+            if (_blockedSerials.ContainsKey(serial)) return;
+            _keys[serial] = key;
+            if (AgentConfig.IsNetworkSerial(serial)) _wireless[serial] = key;
+        }
     }
 
     /// <summary>Every serial adb lists now, chosen or not: a Wireless-debugging key is forgotten only once its serial is gone.</summary>
@@ -93,9 +102,12 @@ public sealed partial class UsbLink(int port, string pin)
 
     private void BlockSerial(string serial, string deviceId)
     {
-        _blockedSerials[serial] = deviceId;
-        _wireless.TryRemove(serial, out _);
-        Forget(serial);
+        lock (_registration)
+        {
+            _blockedSerials[serial] = deviceId;
+            _wireless.TryRemove(serial, out _);
+            Forget(serial);
+        }
         SaveBlocked();
     }
 
@@ -162,9 +174,10 @@ public sealed partial class UsbLink(int port, string pin)
     public void AllowDevice(string deviceId)
     {
         if (!PhoneRegistry.IsValidId(deviceId)) return;
-        foreach (var (serial, id) in _blockedSerials)
-            if (string.Equals(id, deviceId, StringComparison.Ordinal))
-                _blockedSerials.TryRemove(new KeyValuePair<string, string>(serial, id));
+        lock (_registration)
+            foreach (var (serial, id) in _blockedSerials)
+                if (string.Equals(id, deviceId, StringComparison.Ordinal))
+                    _blockedSerials.TryRemove(new KeyValuePair<string, string>(serial, id));
         SaveBlocked();
     }
 

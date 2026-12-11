@@ -11,12 +11,24 @@ public static class PhoneAccess
     public sealed record Result(int Status, string? Error = null, string? Version = null,
         IReadOnlyList<string>? BlockedPhoneIds = null, IReadOnlyList<PhoneConfig>? Phones = null);
 
+    // Disconnect and Allow run one at a time, config save and USB update together: a Disconnect that saved its block
+    // and then paused must not block the USB serial after a later Allow already cleared it.
+    private static readonly Lock Gate = new();
+
     public static Result SetBlocked(ConfigStore cfg, string id, bool blocked, long? expectedVersion = null, UsbLink? usb = null)
     {
         if (!PhoneRegistry.IsValidId(id)) return new(400, "invalid phone id");
+        lock (Gate) return SetBlockedLocked(cfg, id, blocked, expectedVersion, usb);
+    }
 
-        var version = expectedVersion ?? cfg.Version;
-        var json = JsonSerializer.Serialize(cfg.Get(), ConfigStore.WriteOpts);
+    private static Result SetBlockedLocked(ConfigStore cfg, string id, bool blocked, long? expectedVersion, UsbLink? usb)
+    {
+        // the config and its version read together; a stale page gets 409 (reload) before any other check, and the
+        // save below still catches a write that lands after this read
+        var (live, liveVersion) = cfg.GetLive();
+        if (expectedVersion is { } expected && expected != liveVersion) return new(409, ConfigStore.Conflict);
+        var version = expectedVersion ?? liveVersion;
+        var json = JsonSerializer.Serialize(live, ConfigStore.WriteOpts);
         var copy = JsonSerializer.Deserialize<AgentConfig>(json, ConfigStore.WriteOpts) ?? new AgentConfig();
         copy.BlockedPhoneIds ??= [];
         copy.Phones ??= [];
@@ -54,7 +66,7 @@ public static class PhoneAccess
             usb?.AllowDevice(id);
         }
 
-        var current = cfg.Get();
-        return new(200, null, savedVersion.ToString(CultureInfo.InvariantCulture), current.BlockedPhoneIds, current.Phones);
+        // the lists of the commit that produced savedVersion, not a later read that another write may have changed
+        return new(200, null, savedVersion.ToString(CultureInfo.InvariantCulture), copy.BlockedPhoneIds, copy.Phones);
     }
 }

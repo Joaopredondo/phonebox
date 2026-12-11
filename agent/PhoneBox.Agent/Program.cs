@@ -1265,7 +1265,14 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     var poked = 0;
     void OnEmit() { try { wake.Release(); } catch (ObjectDisposedException) { } }
     // something the phone shows just changed (see StateSignal): send a state now, not at the next whole second
-    void OnPoke() { Volatile.Write(ref poked, 1); OnEmit(); }
+    void OnPoke()
+    {
+        Volatile.Write(ref poked, 1);
+        // a Disconnect (or a new Wi-Fi key) pokes: end a phone's stream at once, even one waiting in a write to a phone
+        // that stopped reading; the check between rounds alone would miss that. The local port is never cut off.
+        if (!StillAuthorized()) try { linked.Cancel(); } catch (ObjectDisposedException) { }
+        OnEmit();
+    }
     push.Emitted += OnEmit;
     StateSignal.Changed += OnPoke;
     try
@@ -2102,11 +2109,13 @@ public partial class Program
         System.Security.Cryptography.X509Certificates.X509Certificate2? lanCert, int lanPort)
     {
         var connection = req.HttpContext.Connection;
+        // the Wi-Fi settings are read before the request is checked: a Disconnect that commits after the check must not
+        // hand this request the replacement key (a phone that is still allowed gets it on its next try)
+        var lan = cfg.Get().Lan;
         if (connection.LocalPort != usbPort ||
             !gate.PhoneAllowed(connection.LocalPort, req.IsHttps, req.Method, req.Path,
                 req.Headers.Origin.ToString(), req.Headers.Authorization, req.Headers["X-PhoneBox-Device"].ToString()))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
-        var lan = cfg.Get().Lan;
         if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
         return Results.Json(new
         {

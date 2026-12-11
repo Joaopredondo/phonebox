@@ -357,7 +357,11 @@ public class TrackpadTests : IDisposable
             retry.Options.RemoteCertificateValidationCallback = (_, c, _, _) => c is not null && c.GetCertHashString() == thumbprint;
             retry.Options.SetRequestHeader("Authorization", $"Bearer {wifiKey}");
             retry.Options.SetRequestHeader("X-PhoneBox-Device", "newrandomid");
-            await Assert.ThrowsAnyAsync<Exception>(() => retry.ConnectAsync(new Uri($"wss://127.0.0.1:{wifiPort}/api/trackpad"), closeTimeout.Token));
+            retry.Options.CollectHttpResponseDetails = true;
+            // its own deadline, and the refusal must be the agent's answer, not a timeout or a TLS failure
+            using var retryTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<WebSocketException>(() => retry.ConnectAsync(new Uri($"wss://127.0.0.1:{wifiPort}/api/trackpad"), retryTimeout.Token));
+            Assert.Equal(HttpStatusCode.Forbidden, retry.HttpStatusCode);
         }
         finally
         {

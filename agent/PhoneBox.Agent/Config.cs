@@ -86,6 +86,7 @@ public sealed class AgentConfig
     public List<PhoneConfig> Phones { get; set; } = [];
     internal const int MaxBlockedPhones = 50;
     /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
+    [JsonConverter(typeof(LenientStringListJsonConverter))]
     public List<string> BlockedPhoneIds { get; set; } = [];
 
     internal bool IsPhoneBlocked(string? deviceId) =>
@@ -2144,6 +2145,38 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>
+/// A list of strings that keeps its string entries and skips anything else (a hand-edited number, object or null), and
+/// reads any other value as an empty list, so one bad entry doesn't make the whole config fail to load.
+/// </summary>
+internal sealed class LenientStringListJsonConverter : JsonConverter<List<string>>
+{
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            if (reader.TokenType is JsonTokenType.StartObject) reader.Skip();
+            return list;
+        }
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) { if (reader.GetString() is { } s) list.Add(s); }
+            else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip();
+        }
+        return list;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var s in value ?? []) writer.WriteStringValue(s);
+        writer.WriteEndArray();
+    }
 }
 
 internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
