@@ -6,6 +6,10 @@
   **Extra addresses**, private LAN or Tailscale IPv4 addresses for a PC behind a second router or NAT. They are offered
   to the phone before the detected addresses, in pairing over USB and in the Wi-Fi pairing QR code; up to 6 are kept,
   and the list stays within the 8 addresses the phone reads, so a detected address is always among them.
+- **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
+  **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
+  default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
+  countdown stay, and it covers every agent (#1379).
 - **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
   can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
   feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
