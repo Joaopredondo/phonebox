@@ -4,8 +4,9 @@
 
 - **Spectrum bars follow the shown player on Linux (#1380, [mikicolmena](https://github.com/mikicolmena))**: the
   **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux always showed everything the
-  computer plays. The agent reads only the shown player's own stream with `parec --monitor-stream` (PipeWire, behind
-  Show sound levels on Linux), so Discord, a game or a system sound no longer move the bars. The bars stay silent while
+  computer plays. The agent reads the shown player's stream with `parec --monitor-stream` (PipeWire, behind Show sound
+  levels on Linux), found by the player's process name, so a program with a matching name (such as `spotifyd` while
+  Spotify is shown) can be read too. Discord, a game or a system sound no longer move the bars. The bars stay silent while
   the player is paused, and follow a swipe to another player. The capture has the same guards as the output's: if the
   stream goes away, it is never moved to a microphone. The option no longer says "Windows:" (24 languages).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
