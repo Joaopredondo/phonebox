@@ -377,7 +377,7 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the
-  screen, and removing the widget or turning its page off turns it off. On Linux it reads the default output's monitor with `parec`, or, with **Sound: Only the app in Now playing**, only the shown player's own stream (`parec --monitor-stream`) (PipeWire only, never a
+  screen, and removing the widget or turning its page off turns it off. On Linux it reads the default output's monitor with `parec`, or, with **Sound: Only the app in Now playing**, only the stream of the shown player (`parec --monitor-stream`); that stream is found by the player's process name, as on Windows, so another program whose process name contains it (such as `spotifyd` while Spotify is shown) can be read too (PipeWire only, never a
   microphone: the capture is never moved or first linked to another source), and KDE Plasma's tray shows it as
   microphone use while it runs; with the switch off nothing is read.
 - **Mouse control for the Trackpad widget**: touches and scroll gestures from the Android or iOS app are sent directly
