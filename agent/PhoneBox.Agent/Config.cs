@@ -423,6 +423,11 @@ public sealed class DisplayConfig
     public int IdleReturnSec { get; set; } = 90;
     /// <summary>Vibrate when a session finishes or needs input.</summary>
     public bool Vibrate { get; set; } = true;
+    /// <summary>
+    /// High-risk Allow / Always / approve* need a second tap on the phone (today's behaviour, on by default).
+    /// Turning it off removes only that second tap; the high-risk banner and the countdown stay (#1379).
+    /// </summary>
+    public bool ConfirmHighRiskSecondTap { get; set; } = true;
     /// <summary>Pattern for a finished session: default (two pulses), single or long.</summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string FinishVibrationPattern { get; set; } = "default";
