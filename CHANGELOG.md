@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Disconnect a phone (#1376, [braindead2408](https://github.com/braindead2408))**: Settings › System › Phones has a
+  **Disconnect** button for each phone. It asks first, then removes the phone, refuses its device id and its USB key
+  until **Allow** under **Disconnected phones**, and changes the Wi-Fi key, so other phones on Wi-Fi pair again. The
+  block on its USB key is kept across agent restarts. Phone requests now carry their device id, so the trackpad of a
+  phone app from an earlier release is refused until the app is updated.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
