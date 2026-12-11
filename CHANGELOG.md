@@ -7,6 +7,11 @@
   them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
   MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
   isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
+- **Browser extensions may send a tab to the Camera widget (#1579, [robsonbaioco](https://github.com/robsonbaioco))**:
+  **Settings › General › Cameras › Browser extensions allowed to send a tab** takes extension IDs, empty by default.
+  A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
+  under the same rules as the **Share a tab** page and with no sharing bar in the browser; clearing the list or turning
+  the screen switch off shuts it out at once. PhoneBox ships no extension and trusts none by itself (#1570).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
