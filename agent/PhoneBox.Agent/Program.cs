@@ -204,8 +204,9 @@ var app = builder.Build();
     var spectrumMedia = app.Services.GetRequiredService<MediaMonitor>();
     var spectrum = app.Services.GetRequiredService<SpectrumAnalyzer>();
     spectrum.PlayerPids = () => spectrumDeck.ShownPlayerPids(spectrumMedia.Peek());
-    // Linux reads the player's own stream (its sink input) instead of a process
-    spectrum.PlayerStreams = () => spectrumDeck.ShownPlayerStreams(spectrumMedia.Peek());
+    // Linux reads the player's own stream (its sink input) instead of a process. Snapshot, not Peek: on a page with only
+    // the bars nothing else asks for /api/media, and the Linux reader would stay at its idle interval and miss a start
+    spectrum.PlayerStreams = () => spectrumDeck.ShownPlayerStreams(spectrumMedia.Snapshot());
 }
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.
