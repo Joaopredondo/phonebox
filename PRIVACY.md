@@ -26,6 +26,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   rest of that run.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
+- **Command Code account**: if you use the Command Code quota card, the agent reads the account summary the Command Code app
+  keeps on this computer (`%APPDATA%\Command Code\app-state.json` on Windows,
+  `~/Library/Application Support/Command Code/app-state.json` on macOS): the 5-hour and weekly windows, the credits left in
+  the month, the plan and the end of the paid period. The file is only read, nothing is requested from the network, and the API
+  key in the app's `auth.json` is never touched. Both files stay on this computer; what reaches the phone are the parsed values
+  (the windows, the credits left, the plan and the end of the paid period), sent over the local link for the quota card. Nothing
+  is written to the log.
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
   `config.json` on this computer, with the topics you subscribe to. The password is write-only: the settings page never
   gets it back, and it is never sent to the phone, written to the log or shown in the connection's status. The topics
@@ -127,10 +134,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the local adb process on standard input: PhoneBox does not save it, log it or send it anywhere else, and it is not in
   any command line. adb keeps the pairing itself (in your user's `.android` folder, as for USB debugging), and while
   mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the paired phone by itself,
-  without another press of **Pair** or **Connect**. The agent never sets up or updates a phone that adb reaches over the
-  network, by address or by mDNS name, unless **Settings › Phone connection › Phone to use** names exactly that adb
-  serial; USB phones are used as before. To stop, turn Wireless debugging off on the phone, or remove this computer
-  under *Paired devices* there.
+  without another press of **Pair** or **Connect**. A phone you connect is remembered only when you tick **Remember this
+  phone** (off by default): its serial number, model name, last address and your two choices for it go into `wifi-adb-phones.json` next
+  to the config (readable only by your user on macOS and Linux; never sent anywhere). While **Reconnect remembered
+  phones automatically** is on (off by default), the agent runs `adb connect` again for a remembered phone that dropped off, asks adb for
+  its mDNS list (`adb mdns services`) to find a new port, and reads the phone's serial number over adb to make sure it
+  is the same phone; nothing else on the network is connected. The agent sets up and updates a remembered phone over
+  Wi-Fi, and any other phone that adb reaches over the network only when **Settings › Phone connection › Phone to use**
+  names exactly that adb serial; USB phones are used as before. To stop, forget the phone there, turn Wireless
+  debugging off on the phone, or remove this computer under *Paired devices* there.
 - **Claude Code conversation** (off by default): with Settings › Claude Code › "Show the conversation on the phone" on,
   tapping a Claude Code session in the sessions widget asks the agent for its last 30 messages (your prompts and
   Claude's replies, each cut at 4000 characters) and its last 12 steps. The agent reads them from that chat's file in
@@ -211,6 +223,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   search index are never selected; titles are selected only while **Show Hermes session titles on the phone** is also on.
   Scheduled, delegated and machine-written chats, archived sessions and subagent children are skipped. Turning the
   setting off stops the read. The phone drops those rows when it applies the next work update.
+- **Cline sessions** (off by default; **Settings › General › Cline sessions**): while enabled, the
+  agent scans the session records under `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`) and reads each
+  session's own file. Only the session id, the source, the status, the model, the times and the token counters are
+  kept for the panel, with the name of the working folder and a short id as the row's name; the working directory itself
+  is sent only while the title of the session is shared. The prompts, the replies and the tool arguments are never shown,
+  stored or sent. The first question of a session is never read either: a session without a title of its own shows its
+  short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
+  read only while **Show Cline session titles on the phone** is also on, and with it
+  off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
@@ -382,6 +403,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   way, and sends no more once the agent answers that none is wanted. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
+- **A browser extension you list for a browser tab** (off by default): **Browser extensions allowed to send a tab**
+  in **Settings › General › Cameras** is empty unless you type in an extension's ID (from `chrome://extensions`).
+  An extension listed there may send this computer's agent pictures for a browser-tab camera, and read the list of
+  browser-tab cameras (their names and pictures a second), on this computer's own port (127.0.0.1) only, never over
+  USB or Wi-Fi, and nothing else: not the settings, the other cameras or the phone. Its pictures follow the same
+  rules and switches as the **Share a tab** page's above. PhoneBox ships no extension and trusts none by itself;
+  clearing the list or turning the screen switch off shuts the extension out at once.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the
@@ -537,7 +565,7 @@ your Z.ai API key and `api.z.ai`.
 | GitHub widget | `api.github.com`, through your own GitHub CLI (`gh`). The phone gets your pull requests and the number of unread notifications; the notifications' titles, repositories, reasons and times only while a GitHub widget on an enabled page has **List the unread notifications** on (off by default). They come from every repository you watch, private and organisation ones included, and from security alerts and CI runs | Whatever `gh` sends with its own sign-in |
 | GitHub stars widget | `api.github.com`, each listed repository every 20 minutes, only while a GitHub stars widget on an enabled page lists it (up to 8 repositories). Remove the widget, or the repository from its list, to stop it | The repository names you list; with `gh` signed in and only when GitHub turns away an anonymous request with a server error, your GitHub CLI token, to `api.github.com` only (never for a repository that is not found, and a private one read that way is treated as not found). One star count per repository and day is kept in `github-stars.json` next to `config.json`, for 15 days |
 | Hacker News widget (phone) | `hacker-news.firebaseio.com` | Nothing but the request |
-| Exchange rates widget (phone) | `api.frankfurter.dev` | The currencies you chose |
+| Exchange rates widget (phone) | `api.frankfurter.dev`; optionally `www.cbr.ru` (RUB), `api.bcra.gob.ar` (ARS), and `totoro.banrep.gov.co` (COP) | The currencies you chose. The three central-bank sources are off by default and are contacted only when their individual switch is on and an Exchange rates widget on the shown page or a page next to it (which the panel prepares ahead) needs that currency; a load already under way can finish its next source after the page is left. Each is sent only the date range of the history (the last 31 days), and the Bank of Russia also its own internal code for the US dollar, read from its currency list (fetched once a day). Each history is fetched again after a day (Banco de la República's after an hour); the last one stays stored on the phone and is shown while the source can't be reached |
 | Crypto widget (phone) | `api.coingecko.com` | The coins and currency you chose |
 | Internet radio | `*.api.radio-browser.info`, `opml.radiotime.com`, the station's own stream server and logo host | Station searches, the station you play and its logo request |
 | Spotify control | `accounts.spotify.com`, `api.spotify.com` | Your own Spotify app's client ID and the sign-in you approve; the token is saved in `config.json.spotify.json` next to your settings |
@@ -572,7 +600,7 @@ your Z.ai API key and `api.z.ai`.
 | Setup scripts (`setup.ps1`, `setup.sh`), when you run them | `raw.githubusercontent.com` (the script), `api.github.com` and `github.com` (release info and downloads); only for what is missing and after asking: winget, Homebrew or your distribution's package servers, or `dl.google.com` (adb) | The requests themselves; nothing about you or the computer. With `gh` 2.93.0 or later signed in, the GitHub CLI checks the build provenance with its own sign-in, which also contacts `tuf-repo.github.com` and Sigstore's servers (`tuf-repo-cdn.sigstore.dev`) |
 
 When the phone has no internet connection of its own, the agent can fetch the public widget feeds above (Open-Meteo,
-Hacker News, Frankfurter, CoinGecko) on its behalf. Only those hosts are allowed, and the same data is sent.
+Hacker News, Frankfurter, CoinGecko, Bank of Russia, BCRA, Banco de la República) on its behalf. Only those hosts are allowed, and the same data is sent.
 
 Third-party services have their own privacy policies; PhoneBox does not control what they log.
 
