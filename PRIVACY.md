@@ -405,6 +405,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   way, and sends no more once the agent answers that none is wanted. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
+- **A browser extension you list for a browser tab** (off by default): **Browser extensions allowed to send a tab**
+  in **Settings › General › Cameras** is empty unless you type in an extension's ID (from `chrome://extensions`).
+  An extension listed there may send this computer's agent pictures for a browser-tab camera, and read the list of
+  browser-tab cameras (their names and pictures a second), on this computer's own port (127.0.0.1) only, never over
+  USB or Wi-Fi, and nothing else: not the settings, the other cameras or the phone. Its pictures follow the same
+  rules and switches as the **Share a tab** page's above. PhoneBox ships no extension and trusts none by itself;
+  clearing the list or turning the screen switch off shuts the extension out at once.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the
@@ -560,7 +567,7 @@ your Z.ai API key and `api.z.ai`.
 | GitHub widget | `api.github.com`, through your own GitHub CLI (`gh`). The phone gets your pull requests and the number of unread notifications; the notifications' titles, repositories, reasons and times only while a GitHub widget on an enabled page has **List the unread notifications** on (off by default). They come from every repository you watch, private and organisation ones included, and from security alerts and CI runs | Whatever `gh` sends with its own sign-in |
 | GitHub stars widget | `api.github.com`, each listed repository every 20 minutes, only while a GitHub stars widget on an enabled page lists it (up to 8 repositories). Remove the widget, or the repository from its list, to stop it | The repository names you list; with `gh` signed in and only when GitHub turns away an anonymous request with a server error, your GitHub CLI token, to `api.github.com` only (never for a repository that is not found, and a private one read that way is treated as not found). One star count per repository and day is kept in `github-stars.json` next to `config.json`, for 15 days |
 | Hacker News widget (phone) | `hacker-news.firebaseio.com` | Nothing but the request |
-| Exchange rates widget (phone) | `api.frankfurter.dev` | The currencies you chose |
+| Exchange rates widget (phone) | `api.frankfurter.dev`; optionally `www.cbr.ru` (RUB), `api.bcra.gob.ar` (ARS), and `totoro.banrep.gov.co` (COP) | The currencies you chose. The three central-bank sources are off by default and are contacted only when their individual switch is on and an Exchange rates widget on the shown page or a page next to it (which the panel prepares ahead) needs that currency; a load already under way can finish its next source after the page is left. Each is sent only the date range of the history (the last 31 days), and the Bank of Russia also its own internal code for the US dollar, read from its currency list (fetched once a day). Each history is fetched again after a day (Banco de la República's after an hour); the last one stays stored on the phone and is shown while the source can't be reached |
 | Crypto widget (phone) | `api.coingecko.com` | The coins and currency you chose |
 | Internet radio | `*.api.radio-browser.info`, `opml.radiotime.com`, the station's own stream server and logo host | Station searches, the station you play and its logo request |
 | Spotify control | `accounts.spotify.com`, `api.spotify.com` | Your own Spotify app's client ID and the sign-in you approve; the token is saved in `config.json.spotify.json` next to your settings |
@@ -595,7 +602,7 @@ your Z.ai API key and `api.z.ai`.
 | Setup scripts (`setup.ps1`, `setup.sh`), when you run them | `raw.githubusercontent.com` (the script), `api.github.com` and `github.com` (release info and downloads); only for what is missing and after asking: winget, Homebrew or your distribution's package servers, or `dl.google.com` (adb) | The requests themselves; nothing about you or the computer. With `gh` 2.93.0 or later signed in, the GitHub CLI checks the build provenance with its own sign-in, which also contacts `tuf-repo.github.com` and Sigstore's servers (`tuf-repo-cdn.sigstore.dev`) |
 
 When the phone has no internet connection of its own, the agent can fetch the public widget feeds above (Open-Meteo,
-Hacker News, Frankfurter, CoinGecko) on its behalf. Only those hosts are allowed, and the same data is sent.
+Hacker News, Frankfurter, CoinGecko, Bank of Russia, BCRA, Banco de la República) on its behalf. Only those hosts are allowed, and the same data is sent.
 
 Third-party services have their own privacy policies; PhoneBox does not control what they log.
 
