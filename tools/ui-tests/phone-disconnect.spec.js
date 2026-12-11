@@ -47,3 +47,24 @@ test('Disconnect reloads the settings when the new Wi-Fi key cannot be read', as
   expect(await page.evaluate(() => cfgVersion)).not.toBe('999');
   expect(await page.evaluate(() => cfgVersion)).toBe(versionBefore);
 });
+
+test('Revert is held off while Disconnect waits for the agent, so it cannot undo the block', async ({ page }) => {
+  await setup(page, 'ok');
+  await page.evaluate(() => {
+    const inner = window.fetch;
+    window.fetch = (input, init) => String(input).endsWith('/api/phones/phone1/disconnect')
+      ? new Promise((resolve) => { window.releaseDisconnect = () => resolve(inner(input, init)); })
+      : inner(input, init);
+    cfg.title = 'an unsaved edit'; changed();
+  });
+  await expect(page.locator('#revert')).toBeEnabled();
+  page.once('dialog', (d) => d.accept());
+  await page.locator('#phoneList button', { hasText: await page.evaluate(() => window.PhoneBoxI18n.t('s.phones.disconnect')) }).click();
+  await page.waitForFunction(() => typeof window.releaseDisconnect === 'function');
+  await expect(page.locator('#revert')).toBeDisabled();
+  await page.evaluate(() => { changed(); $('revert').onclick(); });
+  expect(await page.evaluate(() => cfg.title)).toBe('an unsaved edit');
+  await page.evaluate(() => window.releaseDisconnect());
+  await expect.poll(() => page.evaluate(() => cfg.blockedPhoneIds)).toEqual(['phone1']);
+  await expect(page.locator('#revert')).toBeEnabled();
+});

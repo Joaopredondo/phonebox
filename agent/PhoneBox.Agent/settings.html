@@ -1776,12 +1776,15 @@ function setPath(o, p, v) {
   for (const k of ks.slice(0, -1)) a = a[k] ??= {};
   a[ks.at(-1)] = v;
 }
+// true while Disconnect or Allow waits for the agent: Revert is held off meanwhile, so it cannot put back a block list
+// that the agent has already changed (a later Save would then undo the Disconnect)
+let phoneActionPending = false;
 function changed() {
   const page = cfg.pages?.[selPage];
   if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
-  $('revert').disabled = !dirty && !picsBefore.size;
+  $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
@@ -3437,6 +3440,9 @@ setInterval(() => {
 async function setPhoneBlocked(id, blocked, btn) {
   // Disconnect rotates the shared Wi-Fi key, so every other phone on Wi-Fi has to pair again
   if (blocked && !confirm(t('s.phones.disconnectConfirm'))) return;
+  if (phoneActionPending) return;
+  phoneActionPending = true;
+  $('revert').disabled = true;
   if (btn) btn.disabled = true;
   try {
     const headers = {};
@@ -3481,7 +3487,9 @@ async function setPhoneBlocked(id, blocked, btn) {
   } catch (_) {
     toast(t('s.phones.actionFailed'), true);
   } finally {
+    phoneActionPending = false;
     if (btn) btn.disabled = false;
+    changed();
   }
 }
 
@@ -6351,7 +6359,7 @@ async function doSave() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
