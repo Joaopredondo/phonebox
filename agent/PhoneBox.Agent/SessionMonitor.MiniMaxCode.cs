@@ -143,7 +143,8 @@ public sealed partial class SessionMonitor
             var model = MiniMaxCodeStr(doc.RootElement, "model");
             return string.IsNullOrWhiteSpace(model) ? null : model.Trim();
         }
-        catch (Exception ex) when (ex is IOException or JsonException) { return null; }
+        // a model file that cannot be read leaves the session without a model, not without its row
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>The row's name without a shared title: the model and a short session id.</summary>

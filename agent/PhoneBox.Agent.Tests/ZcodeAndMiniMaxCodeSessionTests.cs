@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
@@ -183,6 +186,45 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
         Assert.Equal(now - 600_000, session.StartedAt);
         Assert.Null(session.Title);
         Assert.Equal("MiniMax-M3.1-Flash-mvs_ab", session.Name);
+    }
+
+    /// <summary>The rule that denies the content of a file to everyone, so that nobody can read it.</summary>
+    [SupportedOSPlatform("windows")]
+    private static FileSystemAccessRule DenyRead() =>
+        new(new SecurityIdentifier("S-1-1-0"), FileSystemRights.ReadData, AccessControlType.Deny);
+
+    /// <summary>Makes a file unreadable for this user (or readable again), as a file another program holds would be.</summary>
+    private static void SetReadable(string path, bool readable)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var file = new FileInfo(path);
+            var acl = file.GetAccessControl();
+            if (readable) acl.RemoveAccessRule(DenyRead()); else acl.AddAccessRule(DenyRead());
+            file.SetAccessControl(acl);
+            return;
+        }
+        File.SetUnixFileMode(path, readable ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.None);
+    }
+
+    [Fact]
+    public void AnUnreadableModelFileKeepsTheMiniMaxCodeRow()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var dir = MiniMaxSessionDir();
+        Write(Path.Combine(dir, "manifest.json"),
+            "{\"schemaVersion\":1,\"sessionId\":\"mvs_abc\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + now + "}");
+        var model = Path.Combine(dir, "llm-call.json");
+        Write(model, "{\"model\":\"MiniMax-M3.1-Flash\"}");
+        Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("assistant", "Done", now));
+        SetReadable(model, false);
+        try
+        {
+            var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+            Assert.Equal("minimax-code:mvs_abc", session.Id);
+            Assert.Null(session.Model); // the model cannot be read, the row is still there
+        }
+        finally { SetReadable(model, true); }
     }
 
     [Fact]
