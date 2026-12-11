@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Custom HTML swipe (#1418, [cristian-giha-gc](https://github.com/cristian-giha-gc))**: with the widget's new **A sideways
+  swipe turns the page** (off by default), a quick sideways swipe inside its frame turns the page and wraps at either
+  end like a swipe on the pager, which never sees touches in the frame. A part of the page with its own `touch-action`,
+  a form control, a box that scrolls sideways or a gesture the page cancels keeps its swipe.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
