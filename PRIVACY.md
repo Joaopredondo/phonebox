@@ -26,6 +26,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   rest of that run.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
+- **Command Code account**: if you use the Command Code quota card, the agent reads the account summary the Command Code app
+  keeps on this computer (`%APPDATA%\Command Code\app-state.json` on Windows,
+  `~/Library/Application Support/Command Code/app-state.json` on macOS): the 5-hour and weekly windows, the credits left in
+  the month, the plan and the end of the paid period. The file is only read, nothing is requested from the network, and the API
+  key in the app's `auth.json` is never touched. Both files stay on this computer; what reaches the phone are the parsed values
+  (the windows, the credits left, the plan and the end of the paid period), sent over the local link for the quota card. Nothing
+  is written to the log.
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
   `config.json` on this computer, with the topics you subscribe to. The password is write-only: the settings page never
   gets it back, and it is never sent to the phone, written to the log or shown in the connection's status. The topics
@@ -208,6 +215,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   any conversation content are never shown, stored or sent. Titles are read only while **Show Vibe session titles on
   the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
   scan and forgets what was read.
+- **Cline sessions** (off by default; **Settings › General › Cline sessions**): while enabled, the
+  agent scans the session records under `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`) and reads each
+  session's own file. Only the session id, the source, the status, the model, the times and the token counters are
+  kept for the panel, with the name of the working folder and a short id as the row's name; the working directory itself
+  is sent only while the title of the session is shared. The prompts, the replies and the tool arguments are never shown,
+  stored or sent. The first question of a session is never read either: a session without a title of its own shows its
+  short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
+  read only while **Show Cline session titles on the phone** is also on, and with it
+  off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
@@ -379,6 +395,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   way, and sends no more once the agent answers that none is wanted. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
+- **A browser extension you list for a browser tab** (off by default): **Browser extensions allowed to send a tab**
+  in **Settings › General › Cameras** is empty unless you type in an extension's ID (from `chrome://extensions`).
+  An extension listed there may send this computer's agent pictures for a browser-tab camera, and read the list of
+  browser-tab cameras (their names and pictures a second), on this computer's own port (127.0.0.1) only, never over
+  USB or Wi-Fi, and nothing else: not the settings, the other cameras or the phone. Its pictures follow the same
+  rules and switches as the **Share a tab** page's above. PhoneBox ships no extension and trusts none by itself;
+  clearing the list or turning the screen switch off shuts the extension out at once.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the
