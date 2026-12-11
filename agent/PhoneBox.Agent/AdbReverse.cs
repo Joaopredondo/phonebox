@@ -1076,6 +1076,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         foreach (var d in ignored)
             if (await RemoveOwnedRuleAsync(adb, d, RememberedRule(d), ct)) ForgetRule(d);
         foreach (var gone in _keyTriedAt.Keys.Except(devices).ToList()) _keyTriedAt.Remove(gone); // plugged in again: ask at once
+        // A phone that left is asked again at once when it comes back, even if a later step of this round fails and
+        // skips the pruning at the end (the key starts with the serial; a Wi-Fi serial has a colon of its own).
+        foreach (var key in _awakeRefused.Keys.Where(k => !devices.Any(d => k.StartsWith(d + ":", StringComparison.Ordinal))).ToList()) _awakeRefused.Remove(key);
         _oldApp.IntersectWith(devices);
         // a request came with a key the agent doesn't know (the app was reinstalled, its data cleared): ask again
         var refreshKeys = usb?.TakeUnknownKey() ?? false;

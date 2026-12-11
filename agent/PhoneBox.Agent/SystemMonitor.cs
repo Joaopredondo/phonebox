@@ -347,8 +347,14 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                     if (smc is null) { log.LogInformation("CPU temperature: no SMC temperature sensors on this Mac"); return; }
                     (_cpuTemp, _appleGpuTemp) = smc.Read();
                     // each reading is a dozen SMC calls into the kernel: the most expensive thing the agent does every
-                    // two seconds. With nothing showing PC stats and no temperature rule it reads every 30 s instead.
-                    await Task.Delay(config is null || TempWanted(config.Get()) ? 2000 : 30_000, ct);
+                    // two seconds. With nothing showing PC stats and no temperature rule it reads every 30 s instead,
+                    // but it looks every 2 s whether that changed: a rule turned on in between must not act on a reading
+                    // up to 30 s old.
+                    for (var waited = 0; ; waited += 2000)
+                    {
+                        await Task.Delay(2000, ct);
+                        if (waited + 2000 >= 30_000 || config is null || TempWanted(config.Get())) break;
+                    }
                 }
                 catch (OperationCanceledException) { return; }
                 catch (Exception ex)
