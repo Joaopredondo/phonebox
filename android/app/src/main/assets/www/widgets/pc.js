@@ -37,11 +37,11 @@ var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.mat
 if(ta!=='auto'&&ta!=='manipulation'&&!/pan-(x|left|right)/.test(ta))return true;if(/auto|scroll/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth)return true}return false},
 after=function(e,f){setTimeout(function(){f(e.defaultPrevented)},0)};
 addEventListener('touchstart',function(e){var s=sw=e.touches.length===1&&!keeps(e.target)?{x:e.touches[0].screenX,y:e.touches[0].screenY,t:Date.now()}:null;
-after(e,function(no){if(no&&s)s.no=1})},{passive:true});
-addEventListener('touchmove',function(e){var s=sw;if(e.touches.length!==1)sw=null;after(e,function(no){if(no&&s)s.no=1})},{passive:true});
-addEventListener('touchcancel',function(){sw=null},{passive:true});
+after(e,function(no){if(no&&s)s.no=1})},{capture:true,passive:true});
+addEventListener('touchmove',function(e){var s=sw;if(e.touches.length!==1)sw=null;after(e,function(no){if(no&&s)s.no=1})},{capture:true,passive:true});
+addEventListener('touchcancel',function(){sw=null},{capture:true,passive:true});
 addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
-after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{passive:true});
+after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{capture:true,passive:true});
 addEventListener('pagehide',function(){for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
 addEventListener('message',function(e){var m=e.data;if(!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];

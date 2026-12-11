@@ -88,6 +88,15 @@ for (const type of ['touchstart', 'touchmove']) {
   });
 }
 
+// the prelude watches in the capture phase: a listener below the window that also stops the event is still seen
+for (const type of ['touchstart', 'touchmove']) {
+  test(`a swipe whose ${type} the page cancels and stops below the window does not turn the page`, async ({ page }) => {
+    await (await frameOf(page, 'one')).evaluate((t) => document.body.addEventListener(t, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false }), type);
+    await swipe(page, 'one', 0.2, -200);
+    expect(await settledPage(page)).toBe(0);
+  });
+}
+
 test('without the option a swipe inside the frame leaves the page as it is', async ({ page }) => {
   await page.evaluate(async () => (await import('/panel/main.js')).goPage(2, true));
   await expect.poll(() => curPage(page)).toBe(2);
