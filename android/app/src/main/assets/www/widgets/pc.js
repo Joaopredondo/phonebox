@@ -370,6 +370,8 @@ const dcShareAct = async (action, pid) => {
   } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); } finally { clearTimeout(timer); }
 };
 const dcLive = () => h('span', 'dcf-badge', t('w.discord.live'));
+// what the agent's soundboard codes mean (PlaySoundAsync); 'refused' shows Discord's own words instead
+const DC_SOUND_ERRORS = { off: 'w.discord.soundsControl', noCall: 'w.discord.soundsJoin', unknown: 'w.discord.failed', notConnected: 'panel.connecting' };
 const dcVisible = (box, page) => box.isConnected && !document.hidden && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
 // Tells the agent which servers' voice channels a widget shows (ids it listed), so it reads who is in them too
 // (DiscordMonitor.Watch). Called only while the widget is on screen: sent on a change and renewed every 10 s, well
@@ -404,6 +406,7 @@ const dcFocus = {
     let sel = null, picking = false, seenChannel = null, lastView = '';
     let tab = 'chan', share = null, shareBusy = null, shareWaiting = 0, shareNext = 0;
     let chat = null, chatPick = false, pickGuild = null, chatAsked = 0, chatWaiting = 0, chatNext = 0;
+    let sounds = null, soundBusy = null, soundsAsked = 0, soundsWaiting = 0, soundsNext = 0, soundsFor;
     const watch = dcWatcher();
     const load = async () => { try { data = await api('/discord'); } catch (_) {} };
     const act = async (action, channel) => {
@@ -438,10 +441,21 @@ const dcFocus = {
         if (n === chatAsked) chat = { ...c, forGuild };
       } catch (_) {} finally { chatWaiting--; }
     };
+    // The soundboard: only asked for while its tab is on screen (the agent reads Discord only while you are in a voice
+    // channel, and keeps the list a little while)
+    const loadSounds = async () => {
+      const n = ++soundsAsked;
+      soundsWaiting++;
+      try {
+        const r = await api('/discord/sounds', undefined, 8000);
+        if (n === soundsAsked && tab === 'sounds') sounds = r;
+      } catch (_) {} finally { soundsWaiting--; }
+    };
     const openTab = (to) => {
       // leaving the share view: the shared app's name and the window list are not kept around
       if (tab === 'share' && to !== 'share' && share) share = { ...share, name: null, apps: null };
       tab = to; picking = false; chatPick = false; pickGuild = null;
+      if (to === 'sounds') { sounds = null; soundsNext = Date.now() + 10000; soundsFor = data?.snapshot?.channelId || null; loadSounds().then(() => render(true)); }
       if (to === 'chat') { chat = null; loadChat().then(() => render(true)); }
       if (to === 'share') loadShare(true).then(() => render(true));
       render(true);
@@ -471,6 +485,24 @@ const dcFocus = {
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
     const note = (text) => h('div', 'dcf-note', text);
+    // One sound at a time; Discord's own refusal (its cooldown, Nitro for another server's sound) is shown as it says it
+    const playSound = async (snd) => {
+      if (soundBusy) return;
+      haptic();
+      soundBusy = snd.id + ':' + (snd.guildId || ''); render(true);
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch(`${API}/discord/sound?id=${encodeURIComponent(snd.id)}` + (snd.guildId ? '&guild=' + encodeURIComponent(snd.guildId) : ''),
+          { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal });
+        if (!r.ok) {
+          const { code, error } = await r.json().catch(() => ({}));
+          toast(code === 'refused' && error ? error : t(DC_SOUND_ERRORS[code] || 'w.discord.failed'), 'err');
+          if (code === 'unknown' || code === 'noCall') await loadSounds();
+        }
+      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); } finally { clearTimeout(timer); }
+      soundBusy = null; render(true);
+    };
     const visible = () => dcVisible(box, page);
     // Who is speaking changes several times a second: that only moves the ring on the chips already drawn.
     const rings = new Map();
@@ -559,6 +591,30 @@ const dcFocus = {
       return out;
     };
 
+    const soundsPanel = (servers, sname) => {
+      const c = sounds;
+      if (!c) return [note(t('w.loading'))];
+      if (!c.ready) return [note(c.code === 'noCall' ? t('w.discord.soundsJoin') : c.code === 'unavailable' ? t('w.discord.soundsUnavailable') + (c.error ? ': ' + c.error : '')
+        : c.code === 'off' ? t('w.discord.turnOn') : c.error || t('panel.connecting'))];
+      if (!c.sounds?.length) return [note(t('w.discord.soundsNone'))];
+      // Discord's own sounds first, then each server's, the server you are in before the others
+      const here = data.snapshot?.channelId ? data.snapshot.channels.find((x) => x.id === data.snapshot.channelId)?.guildId : null;
+      const groups = new Map();
+      for (const snd of c.sounds) { const g = snd.guildId || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(snd); }
+      const order = [...groups.keys()].sort((a, b) => (a !== '') - (b !== '') || (b === here) - (a === here));
+      const out = c.control ? [] : [note(t('w.discord.soundsControl'))];
+      for (const g of order) {
+        out.push(h('div', 'dcf-cap', g ? (servers.has(g) ? sname(g) : t('w.discord.otherServer')) : 'Discord'));
+        out.push(h('div', 'dcf-grid dcf-sounds', ...groups.get(g).map((snd) => {
+          const key = snd.id + ':' + (snd.guildId || '');
+          const b = h('button', 'dcf-snd' + (soundBusy === key ? ' busy' : ''), h('span', 'dcf-sndi', snd.emoji ? emo(snd.emoji) : icon('volume-2')), h('span', null, snd.name));
+          if (c.control && !soundBusy) b.addEventListener('click', () => playSound(snd)); else b.disabled = true;
+          return b;
+        })));
+      }
+      return out;
+    };
+
     const renderFocus = (s, ctl) => {
       const joinControl = data.joinControl ?? ctl;
       // screen share switched off (or the Discord widget's Control): nothing of it is kept, the shared app's name included
@@ -637,7 +693,10 @@ const dcFocus = {
       if (!showChannels) picking = false;
       const left = h('div', 'dcf-left', showChannels ? h('div', 'dcf-top', switcher, ...recents) : null, mid,
         h('div', 'dcf-calls' + (calls.length > 3 ? ' many' : ''), ...calls));
-      const tabs = hasShare || hasChat ? h('div', 'dcf-tabs', ...[['chan', 'w.discord.channelsTab'], hasChat && ['chat', 'w.discord.chat'], hasShare && ['share', 'w.discord.share']]
+      // the soundboard plays in the voice channel you are in: its tab shows while you are in one
+      const hasSounds = !!s.channelId;
+      if (tab === 'sounds' && !hasSounds) tab = 'chan';
+      const tabs = hasShare || hasChat || hasSounds ? h('div', 'dcf-tabs', ...[['chan', 'w.discord.channelsTab'], hasSounds && ['sounds', 'w.discord.soundsTab'], hasChat && ['chat', 'w.discord.chat'], hasShare && ['share', 'w.discord.share']]
         .filter(Boolean).map(([k, key]) => {
           const b = h('button', 'dcf-tab' + (tab === k ? ' on' : ''), t(key),
             (k === 'chat' && data.chatUnread && tab !== 'chat') || (k === 'share' && live) ? h('span', 'dcf-dot') : null);
@@ -647,6 +706,7 @@ const dcFocus = {
       let right;
       if (tab === 'chat') right = h('div', 'dcf-right chat', tabs, ...chatPanel());
       else if (tab === 'share') right = h('div', 'dcf-right', tabs, ...sharePanel());
+      else if (tab === 'sounds') right = h('div', 'dcf-right', tabs, ...soundsPanel(servers, sname));
       else if (picking) {
         right = h('div', 'dcf-right', tabs, h('div', 'dcf-cap', t('w.discord.servers')), h('div', 'dcf-grid', ...[...servers.keys()].map((g) => {
           const b = h('button', 'dcf-srv' + (g === sel ? ' cur' : ''), gico(g), h('span', null, sname(g)));
@@ -687,7 +747,7 @@ const dcFocus = {
     const render = (force = false) => {
       const s0 = data?.snapshot;
       const quiet = s0?.members ? { ...data, snapshot: { ...s0, members: s0.members.map(({ speaking, ...m }) => m) } } : data;
-      const key = JSON.stringify([quiet, busy, box.clientHeight, box.clientWidth, sel, picking, tab, share, shareBusy, tab === 'chat' ? chat : null, chatPick, pickGuild]);
+      const key = JSON.stringify([quiet, busy, box.clientHeight, box.clientWidth, sel, picking, tab, share, shareBusy, tab === 'chat' ? chat : null, chatPick, pickGuild, tab === 'sounds' ? sounds : null, soundBusy]);
       if (!force && key === lastKey) { ring(); return; }
       lastKey = key;
       rings.clear();
@@ -721,9 +781,19 @@ const dcFocus = {
       chatNext = Date.now() + 2000;
       loadChat().then(() => render());
     };
+    // the sounds every 10 s while their tab is on screen (the agent keeps Discord's list for 30 s), and at once when the
+    // channel you are in changes; off the tab nothing is asked and the list is dropped
+    const pollSounds = () => {
+      if (tab !== 'sounds') { sounds = null; return; }
+      if (soundsWaiting || soundBusy || !visible()) return;
+      const channel = data?.snapshot?.channelId || null;
+      if (channel === soundsFor && Date.now() < soundsNext) return;
+      soundsFor = channel; soundsNext = Date.now() + 10000;
+      loadSounds().then(() => render());
+    };
     // 'fast' (every 250 ms) drives the asking; 'tick' (every second) also redraws when the widget's size changes
     return { update: (kind) => {
-      poll(); pollShare(); pollChat();
+      poll(); pollShare(); pollChat(); pollSounds();
       if (kind !== 'fast') render();
       if (!data?.snapshot?.connected) return;
       // the chosen server's voice channels are on screen: the agent reads who is in them too
@@ -764,6 +834,7 @@ const dcTake = (page, shown) => {
 W['discord-bar'] = {
   needs: ['tick', 'fast'],
   create(box, { o, page, reflow }) {
+    const callButtons = o.callButtons === true;
     let data = null, lastKey = '', busy = null;
     let share = null, shareBusy = false, shareWaiting = false, shareNext = 0;
     const rings = new Map();
@@ -793,6 +864,24 @@ W['discord-bar'] = {
     // Start hidden where it may hide, so the widgets around it don't jump when the first answer says you are not in a
     // channel; the page gives its rows away once every widget is in place.
     if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
+    const renderCallButtons = (s, ctl, force) => {
+      const key = JSON.stringify([s.channelId, s.channelName, !!s.muted, !!s.deafened, !!ctl, busy]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      const callBtn = (kind) => {
+        const { on, ic, label } = dcCall(kind, s);
+        const b = h('button', `dcb-btn ${kind}` + (on ? ' on' : '') + (busy === kind ? ' busy' : ''), icon(ic), h('span', 'dcb-l', label));
+        b.setAttribute('aria-label', t(kind === 'mute' ? 'w.discord.mic' : 'w.discord.sound'));
+        b.setAttribute('aria-pressed', String(on));
+        b.title = label;
+        if (ctl && !busy) b.addEventListener('click', () => act(kind)); else b.disabled = true;
+        return b;
+      };
+      const controls = h('div', 'dcb-call-buttons', callBtn('mute'), callBtn('deafen'));
+      controls.setAttribute('role', 'group');
+      controls.setAttribute('aria-label', s.channelName || t('w.discord.mic') + ' / ' + t('w.discord.sound'));
+      box.replaceChildren(controls);
+    };
     const render = (force = false) => {
       const s = data?.snapshot;
       if (!s?.channelId || !data.enabled || !s.connected) {
@@ -810,25 +899,26 @@ W['discord-bar'] = {
       }
       shownIn = true; awaySince = 0;
       hide(false);
+      const ctl = data.control;
+      if (callButtons) { renderCallButtons(s, ctl, force); return; }
       const live = !!share?.active;
       const quiet = { ...s, members: s.members.map(({ speaking, ...m }) => m), notifications: null };
       const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
       rings.clear();
-      const ctl = data.control;
-      const here = s.channels.find((c) => c.id === s.channelId);
-      const av = (m) => dcIco(m.avatar && dcImg('user', m.id, m.avatar), m.name, 'dcb-av');
-      const chips = s.members.map((m) => h('span', 'dcb-chip' + (m.speaking ? ' speaking' : ''), av(m), h('span', null, m.name)));
-      const stack = s.members.slice(0, 5).map((m) => { const a = av(m); if (m.speaking) a.classList.add('speaking'); return a; });
-      // one ring entry per member: the chip (names shown) or the stacked avatar, whichever the size shows
-      s.members.forEach((m, i) => rings.set(m.id, { classList: { toggle: (c, v) => { chips[i].classList.toggle(c, v); stack[i]?.classList.toggle(c, v); } } }));
       const btn = (kind) => {
         const { on, ic, label } = dcCall(kind, s);
         const b = labelled(h('button', `dcb-btn ${kind}` + (on ? ' on' : '') + (busy === kind ? ' busy' : ''), icon(ic), h('span', 'dcb-l', label)), label);
         if (ctl && !busy) b.addEventListener('click', () => act(kind)); else b.disabled = true;
         return b;
       };
+      const here = s.channels.find((c) => c.id === s.channelId);
+      const av = (m) => dcIco(m.avatar && dcImg('user', m.id, m.avatar), m.name, 'dcb-av');
+      const chips = s.members.map((m) => h('span', 'dcb-chip' + (m.speaking ? ' speaking' : ''), av(m), h('span', null, m.name)));
+      const stack = s.members.slice(0, 5).map((m) => { const a = av(m); if (m.speaking) a.classList.add('speaking'); return a; });
+      // one ring entry per member: the chip (names shown) or the stacked avatar, whichever the size shows
+      s.members.forEach((m, i) => rings.set(m.id, { classList: { toggle: (c, v) => { chips[i].classList.toggle(c, v); stack[i]?.classList.toggle(c, v); } } }));
       let screen = null;
       if (live) {
         screen = labelled(h('button', 'dcb-btn share live' + (shareBusy ? ' busy' : ''), icon('screen-share-off'), h('span', 'dcb-l', t('w.discord.shareStop'))), t('w.discord.shareStop'));
@@ -870,7 +960,7 @@ W['discord-bar'] = {
       loadShare().then(() => render());
     };
     // 'fast' also counts down the grace period before hiding
-    return { update: (kind) => { if (destroyed) return; poll(); pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+    return { update: (kind) => { if (destroyed) return; poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
   },
 };
 
@@ -2359,7 +2449,7 @@ W.quotaring = {
       dial.style.setProperty('--qc', l.percent >= 95 ? 'var(--err)' : l.percent >= 80 ? 'var(--warn)' : 'var(--q)');
       dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
       label.textContent = `${st.logo} ${p.name} · ${quotaText(l.label)}`;
-      sub.textContent = fmtReset(l.resetsAt); // clock time in the phone's zone and language, then the time left
+      sub.textContent = fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''; // clock time in the phone's zone and language, then the time left
       sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
     };
     return { update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
