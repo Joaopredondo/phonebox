@@ -418,7 +418,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   log keeps only counts and error types. The phone shows them for the session only and never persists them. The **Title
   only** switch omits the body text entirely, and burst limiting caps each app to 10 notifications every 10 seconds (with
   a summary for held ones). Turning the switch off, or removing the last app from the allow-list, stops `dbus-monitor`
-  and drops anything read but not yet sent.
+  within five seconds and drops anything read but not yet sent, held summaries included; an app removed from the list
+  gets no summary either.
 - **Mouse control for the Trackpad widget**: touches and scroll gestures from the Android or iOS app are sent directly
   to the agent on your computer (over USB or pinned-TLS Wi-Fi) to control the cursor and scroll. No mouse or gesture data is ever
   recorded, stored or sent outside your local connection. It is active only while an enabled page contains the Trackpad
