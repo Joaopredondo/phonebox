@@ -100,6 +100,41 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     }
 
     [Fact]
+    public void EverySessionOfAPassIsFoundAndTheDiscoveryIsRemembered()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        ZcodeAgent("sess_aaaaaa", "agent_1", "sess_aaaaaa", "/work/one", "first", "running", now, now);
+        ZcodeAgent("sess_bbbbbb", "agent_1", "sess_bbbbbb", "/work/two", "second", "running", now, now);
+        ZcodeAgent("sess_cccccc", "agent_1", "sess_cccccc", "/work/three", "third", "running", now, now);
+        var root = Path.Combine(_root, "zcode", "agents");
+
+        // every folder is found in the first pass, not only the first one looked at
+        Assert.Equal(3, _monitor.ReadZcode(root).Count());
+        Assert.Equal(3, _monitor.ZcodeCachedFolders);
+        // the next pass (within 30 s) uses what was found, and still reads what the files say now
+        var path = Path.Combine(root, "sess_bbbbbb", "agent_1", "metadata.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"running\"", "\"completed\""));
+        var again = _monitor.ReadZcode(root).ToList();
+        Assert.Equal(3, again.Count);
+        Assert.Equal("idle", again.Single(x => x.Id == "zcode:sess_bbbbbb").Status);
+        // a folder that is gone is forgotten
+        Directory.Delete(Path.Combine(root, "sess_cccccc"), true);
+        Assert.Equal(2, _monitor.ReadZcode(root).Count());
+        Assert.Equal(2, _monitor.ZcodeCachedFolders);
+    }
+
+    [Fact]
+    public void TurningZcodeOffForgetsWhatWasFound()
+    {
+        var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        ZcodeAgent("sess_abcdef", "agent_1", "sess_abcdef", "/work/phonebox", "the widget review", "completed", now, now);
+        Assert.Single(_monitor.ReadZcode(Path.Combine(_root, "zcode", "agents")));
+        Assert.Equal(1, _monitor.ZcodeCachedFolders);
+        _monitor.ClearZcodeCache();
+        Assert.Equal(0, _monitor.ZcodeCachedFolders);
+    }
+
+    [Fact]
     public void ASubagentIsNotASessionOfItsOwn()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");

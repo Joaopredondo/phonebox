@@ -205,6 +205,11 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 try { list.AddRange(ReadZcode(titles: config!.Get().Zcode.ShareSessionTitles)); }
                 catch (Exception ex) { log.LogDebug("zcode sessions: {Msg}", ex.Message); }
             }
+            else
+            {
+                // the switch is off: what was found is forgotten, as the privacy page promises
+                ClearZcodeCache();
+            }
             // MiniMax Code sessions are off until Settings > General > MiniMax Code sessions is enabled.
             if (config?.Get().MiniMaxCode.Sessions == true)
             {

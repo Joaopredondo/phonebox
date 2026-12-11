@@ -13,10 +13,11 @@ public sealed partial class SessionMonitor
     private const long ZcodeDiscoveryMs = 30_000;
 
     private readonly Lock _zcodeGate = new();
-    /// <summary>The metadata of every session folder, as it was found the last time.</summary>
-    private Dictionary<string, string?>? _zcodeMeta;
-    /// <summary>When the metadata was looked for the last time.</summary>
-    private long _zcodeMetaAt;
+    /// <summary>
+    /// Per session folder: the metadata file of the session's own agent (null when it had none that was fresh) and when
+    /// it was looked for. Each folder has its own time, so every session of a pass is found, not only the first one.
+    /// </summary>
+    private readonly Dictionary<string, (string? Path, long At)> _zcodeMeta = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Recent zcode sessions, from <paramref name="agentsRoot"/> (or ~/.zcode/cli/agents). Every session has a folder
@@ -34,8 +35,10 @@ public sealed partial class SessionMonitor
         var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
 
         var shown = new List<(string Id, string Path, DateTime Updated)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var dir in Directory.EnumerateDirectories(root))
         {
+            seen.Add(dir);
             try
             {
                 var meta = ZcodeMainMetadata(dir, cutoffTime, now);
@@ -46,6 +49,11 @@ public sealed partial class SessionMonitor
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+        // a folder that is gone is forgotten, so the cache never outgrows the store
+        lock (_zcodeGate)
+        {
+            foreach (var gone in _zcodeMeta.Keys.Where(k => !seen.Contains(k) && ZcodeIsUnder(k, root)).ToList()) _zcodeMeta.Remove(gone);
         }
 
         foreach (var (id, meta, _) in shown.OrderByDescending(x => x.Updated).Take(ZcodeMaxSessions))
@@ -75,14 +83,27 @@ public sealed partial class SessionMonitor
     {
         lock (_zcodeGate)
         {
-            if (_zcodeMeta is not null && now - _zcodeMetaAt < ZcodeDiscoveryMs)
-                return _zcodeMeta.TryGetValue(sessionDir, out var known) ? known : null;
-            var found = ZcodeFindMainMetadata(sessionDir, cutoffTime);
-            _zcodeMeta ??= new Dictionary<string, string?>(StringComparer.Ordinal);
-            _zcodeMeta[sessionDir] = found;
-            _zcodeMetaAt = now;
-            return found;
+            if (_zcodeMeta.TryGetValue(sessionDir, out var known) && now - known.At < ZcodeDiscoveryMs) return known.Path;
         }
+        var found = ZcodeFindMainMetadata(sessionDir, cutoffTime);
+        lock (_zcodeGate) _zcodeMeta[sessionDir] = (found, now);
+        return found;
+    }
+
+    /// <summary>Whether <paramref name="path"/> is a folder directly inside <paramref name="root"/>.</summary>
+    private static bool ZcodeIsUnder(string path, string root) =>
+        string.Equals(Path.GetDirectoryName(path), root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.Ordinal);
+
+    /// <summary>Forget every zcode session that was found, when the zcode switch is turned off.</summary>
+    internal void ClearZcodeCache()
+    {
+        lock (_zcodeGate) _zcodeMeta.Clear();
+    }
+
+    /// <summary>How many session folders the zcode cache remembers (for tests).</summary>
+    internal int ZcodeCachedFolders
+    {
+        get { lock (_zcodeGate) return _zcodeMeta.Count; }
     }
 
     /// <summary>
