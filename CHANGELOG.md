@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Network speed in bits per second (#1582, #1536, [metergames](https://github.com/metergames))**: **Network speed
+  units** in Settings › Widgets & data › Ping shows the network meters and charts in bits per second (such as 176 Kbps,
+  as in Windows Task Manager) instead of the default bytes per second. The minimum chart scale is still entered in KB/s.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
