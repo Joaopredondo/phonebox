@@ -17176,6 +17176,11 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
     CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
   }
+
+  // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
+  for (const lang of Object.keys(STRINGS)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
+  }
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
   const quotaLabels = {
