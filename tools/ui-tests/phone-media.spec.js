@@ -450,3 +450,93 @@ test('Now playing saves the Source option in settings', async ({ page }) => {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.source);
   expect(saved).toBe('auto-phone');
 });
+
+test('the switch keeps working in memory by widget key when localStorage writes fail', async ({ page }) => {
+  const pages = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [
+    { id: 'm1', type: 'media', x: 0, y: 0, w: 6, h: 6 },
+    { id: 'm2', type: 'media', x: 6, y: 0, w: 6, h: 6 },
+  ] }];
+  await open(page, song(), pages);
+  await frame(page, mac());
+  const cards = page.locator('.w-media');
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Mac song');
+  await expect(cards.nth(1).locator('.m-title')).toHaveText('Mac song');
+
+  // simulate full or disabled storage where localStorage.setItem throws
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); };
+  });
+
+  await cards.nth(0).locator('.m-swap').click();
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Phone song');
+  await expect(cards.nth(1).locator('.m-title')).toHaveText('Mac song');
+
+  // subsequent state frames keep the in-memory choice per widget
+  await frame(page, mac());
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Phone song');
+  await expect(cards.nth(1).locator('.m-title')).toHaveText('Mac song');
+
+  // switching back also works without storage
+  await cards.nth(0).locator('.m-swap').click();
+  await expect(cards.nth(0).locator('.m-title')).toHaveText('Mac song');
+});
+
+test('tapping pause in an Auto widget keeps the current source while the pause hold is pending', async ({ page }) => {
+  await open(page, song());
+  await frame(page, mac());
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+
+  // player has not paused yet (replies with playing: true)
+  await page.evaluate(() => {
+    const inner = window.fetch.bind(window);
+    window.fetch = (input, init = {}) => {
+      const url = typeof input === 'string' ? input : input?.url || '';
+      if (url.includes('/api/media/playpause')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          media: { app: 'Music', title: 'Mac song', artist: 'Mac artist', album: '', playing: true, posMs: 5000, durMs: 100000, artId: 0, canSeek: true, ageMs: 0 },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return inner(input, init);
+    };
+  });
+
+  await page.locator('[data-media="playpause"]').first().click();
+  await expect(page.locator('.w-media').first()).not.toHaveClass(/playing/);
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+
+  // another frame while hold is still active must not jump to the phone track
+  await frame(page, mac({ playing: true }));
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+
+  // once the hold expires without the PC pausing, it reverts to playing on the PC without ever jumping to the phone
+  await page.clock.runFor(2600);
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await expect(page.locator('.w-media').first()).toHaveClass(/playing/);
+
+  // if the PC actually confirms the pause, Auto switches to the playing phone song
+  await page.locator('[data-media="playpause"]').first().click();
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await frame(page, mac({ playing: false }));
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+});
+
+test('tapping pause in an auto-phone widget keeps the phone track while the pause hold is pending', async ({ page }) => {
+  const pages = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [
+    { id: 'm', type: 'media', x: 0, y: 0, w: 12, h: 6, options: { source: 'auto-phone' } },
+  ] }];
+  await open(page, song(), pages);
+  await frame(page, mac());
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+
+  await page.locator('[data-media="playpause"]').first().click();
+  await expect(page.locator('.w-media').first()).not.toHaveClass(/playing/);
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+
+  // agent frame arrives while phone pause hold is pending: stays on Phone song
+  await frame(page, mac());
+  await expect(page.locator('.m-title').first()).toHaveText('Phone song');
+
+  // once the phone confirms it paused, auto-phone switches to the playing PC track
+  await phoneSays(page, song({ playing: false }));
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+});

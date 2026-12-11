@@ -1372,26 +1372,35 @@ let phoneTrack = null;   // smoothed phone track (retains timeline & optimistic 
 let phoneJson = 'null';  // the last message from the phone, to tell a repeat from a change
 let phoneMediaRead = false;
 const MEDIA_CHOICE_KEY = 'pb-media-choice';
-function readChoiceMap() {
+let mediaChoiceMap = null; // widgetKey -> 'phone' | 'mac' (restored from localStorage, kept in memory)
+function loadChoiceMap() {
+  if (mediaChoiceMap) return mediaChoiceMap;
+  const map = Object.create(null);
   try {
     const raw = localStorage.getItem(MEDIA_CHOICE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (_) { return {}; }
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      for (const k of Object.keys(parsed)) {
+        if (parsed[k] === 'phone' || parsed[k] === 'mac') map[k] = parsed[k];
+      }
+    }
+  } catch (_) {}
+  mediaChoiceMap = map;
+  return map;
 }
 function readMediaChoice(widgetKey = '') {
-  const map = readChoiceMap();
+  const map = loadChoiceMap();
   const v = widgetKey ? (map[widgetKey] || map['']) : map[''];
   return v === 'phone' || v === 'mac' ? v : null;
 }
 function writeMediaChoice(widgetKey, choice) {
+  const map = loadChoiceMap();
+  map[widgetKey || ''] = choice;
   try {
-    const map = readChoiceMap();
-    map[widgetKey || ''] = choice;
     localStorage.setItem(MEDIA_CHOICE_KEY, JSON.stringify(map));
   } catch (_) {}
 }
+const reportedPlaying = (t) => (t?.playHold && t.playReal ? !!t.playReal.playing : !!t?.playing);
 function ensurePhoneMediaRead() {
   if (phoneMediaRead) return;
   phoneMediaRead = true;
@@ -1427,13 +1436,13 @@ export function resolveMedia(source = 'auto', widgetKey = '') {
   let out;
   if (phoneTrack && choice) out = choice === 'phone' ? phoneTrack : agentTrack;
   else if (mode === 'auto-phone') {
-    if (phoneTrack?.playing) out = phoneTrack;
-    else if (agentTrack?.playing) out = agentTrack;
+    if (reportedPlaying(phoneTrack)) out = phoneTrack;
+    else if (reportedPlaying(agentTrack)) out = agentTrack;
     else if (both) out = (lastShownByKey.get(widgetKey) || 'phone') === 'mac' ? agentTrack : phoneTrack;
     else out = phoneTrack || agentTrack;
   } else {
-    if (agentTrack?.playing) out = agentTrack;
-    else if (phoneTrack?.playing) out = phoneTrack;
+    if (reportedPlaying(agentTrack)) out = agentTrack;
+    else if (reportedPlaying(phoneTrack)) out = phoneTrack;
     else if (both) out = (lastShownByKey.get(widgetKey) || 'mac') === 'phone' ? phoneTrack : agentTrack;
     else out = phoneTrack || agentTrack;
   }
