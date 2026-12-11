@@ -51,7 +51,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **157 widgets**, **32 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **158 widgets**, **32 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do
@@ -213,11 +213,13 @@ your computer can imitate the settings page.
 | [PhoneBox NOX9GO panels](https://github.com/Pacoaldev/phonebox-widget) (Bun) | Live NOX9GO gateway state on the panel: routing topology, requests in flight, combo flow, connection health, a provider HUD, a latency and incident radar, the context and completion ratio, a bottleneck watcher and a connection inspector, through the push API and Custom HTML widgets | The bridge connects to `NOX9GO_URL` and `PHONEBOX_URL`, both loopback by default. It reads the dashboard with a read-only device token (or the CLI token if supplied) and sends data to PhoneBox through `/api/push/<key>` and `/api/notify`. Changing either URL can send data or credentials to a different host. Paired panels display provider and model names, request and token counts, latencies, statuses, and dashboard alert text when notifications are enabled. |
 | [PhoneBox FGO](https://github.com/Rontaro/phonebox-fgo) | A Fate/Grand Order (NA or JP) page and Home tile: the running events and campaigns, summon banners with a gallery of the featured servants, the daily reset and the weekly master missions. Two Custom HTML widgets that read the public Atlas Academy API from the phone; the optional installer adds one page, one tile and one shortcut | Nothing from the PC; the phone asks `api.atlasacademy.io` for game data and `static.atlasacademy.io` for pictures, the same requests for everyone, with no account or key. Small banners and pictures go through the public image resizer `wsrv.nl`, whose URL holds the Atlas Academy picture address (`--no-proxy` turns it off) |
 | [PhoneBox CYD](https://github.com/mattabott/phonebox-cyd) (ESP32 "Cheap Yellow Display", Linux tested) | The panel on a 2.8" ESP32-2432S028R touchscreen connected by USB: seven fixed pages (Home, AI quotas, sessions and GitHub, system, processes, shortcuts, music) in English or Italian. Firmware for the board plus a Python bridge that reads the agent's local API on `127.0.0.1` and sends it over the serial port; touches control media, volume, mute and the shortcuts in your settings. It uses internal agent endpoints and was tested with 0.11.0 | The weather for the coordinates in PhoneBox's weather settings, from `api.open-meteo.com` every 10 minutes; nothing else. The display has no network access |
+| [Polvo](https://github.com/FabioCastilho/phonebox-pet-polvo) (any system) | A character for the Pet widget: a pixel-art octopus who reads, types, runs tests and celebrates along with your AI coding sessions. Only PNG frames and a `pet.json` to copy into the `pets` folder (see [docs/PET-CHARACTERS.md](docs/PET-CHARACTERS.md)); no code runs | Nothing; the agent serves the frames to your paired panels only |
 
 ## Security & privacy
 
-The desktop settings server listens on `127.0.0.1:8765`. USB reaches the agent through `adb reverse` on a loopback
-port of its own, over TLS pinned like Wi-Fi, with a key the phone app makes and the agent reads over adb.
+The desktop settings server listens on `127.0.0.1:8765`, or on the port saved under **System → Local port**. USB
+reaches the agent through `adb reverse` on a loopback port of its own, over TLS pinned like Wi-Fi, with a key the
+phone app makes and the agent reads over adb.
 Optional Wi-Fi uses HTTPS on port 8766 with a pinned certificate and a paired key. Settings and pairing endpoints
 stay local. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
 
