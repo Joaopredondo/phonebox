@@ -541,7 +541,7 @@ W.media = {
 };
 
 function networkScaleFloor(kilobytesPerSec) {
-  // Match fmtRate's decimal KB/s. Zero (or a missing option) leaves the scale automatic.
+  // The setting is stored in decimal KB/s regardless of the display units. Zero leaves the scale automatic.
   const bps = Number.isFinite(kilobytesPerSec) ? kilobytesPerSec * 1000 : 0;
   return Number.isFinite(bps) && bps > 0 ? bps : 0;
 }

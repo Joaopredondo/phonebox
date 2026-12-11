@@ -593,12 +593,14 @@ function showNightClock(d) {
 }
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());
 export const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(s % 60); };
-export function fmtRate(bps) {
-  if (bps == null) return ['—', ''];
-  if (bps >= 1e9) return [(bps / 1e9).toFixed(1), tp('GB/s')];
-  if (bps >= 1e6) return [(bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1), tp('MB/s')];
-  if (bps >= 1e3) return [(bps / 1e3).toFixed(0), tp('KB/s')];
-  return [Math.round(bps).toString(), tp('B/s')];
+export function fmtRate(bytesPerSecond) {
+  if (bytesPerSecond == null) return ['—', ''];
+  const bits = cfg.display?.networkSpeedUnit === 'bits';
+  const rate = bits ? bytesPerSecond * 8 : bytesPerSecond;
+  if (rate >= 1e9) return [(rate / 1e9).toFixed(1), bits ? 'Gbps' : tp('GB/s')];
+  if (rate >= 1e6) return [(rate / 1e6).toFixed(rate >= 1e8 ? 0 : 1), bits ? 'Mbps' : tp('MB/s')];
+  if (rate >= 1e3) return [(rate / 1e3).toFixed(0), bits ? 'Kbps' : tp('KB/s')];
+  return [Math.round(rate).toString(), bits ? 'bps' : tp('B/s')];
 }
 export const rateStr = (b) => fmtRate(b).join(' ');
 export function fmtDur(ms) {

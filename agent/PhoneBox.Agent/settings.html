@@ -722,6 +722,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="margin-top:10px"><label data-i18n="s.net.adapters">Network adapters counted by the network meters</label>
           <div id="netAdapters" class="hint"></div>
           <span class="hint" data-i18n="s.net.hint">None ticked = automatic (the connected Ethernet and Wi-Fi adapters). With a VPN that carries the same traffic, or a reading that looks too high, tick only the adapter you use.</span></div>
+        <div class="field" style="margin-top:10px">
+          <label for="networkSpeedUnit" data-i18n="s.net.speedUnit">Network speed units</label>
+          <select id="networkSpeedUnit" data-bind="display.networkSpeedUnit">
+            <option value="bytes" data-i18n="s.net.speedUnit.bytes">Bytes per second</option>
+            <option value="bits" data-i18n="s.net.speedUnit.bits">Bits per second</option>
+          </select>
+        </div>
       </div>
 
       <div class="card" data-area="data">
@@ -5985,6 +5992,7 @@ function bindForm() {
     else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
+    else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
     else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
     if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
     el.oninput = el.onchange = () => {

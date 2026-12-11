@@ -1208,6 +1208,27 @@ public class ConfigConcurrencyTests
         finally { File.Delete(path); File.Delete(path + ".bak"); }
     }
 
+    [Theory]
+    [InlineData("{}", "bytes")]
+    [InlineData("""{"networkSpeedUnit":"bits"}""", "bits")]
+    [InlineData("""{"networkSpeedUnit":"bytes"}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":"unknown"}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":true}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":null}""", "bytes")]
+    public void NetworkSpeedUnitSurvivesSaveAndReachesThePanel(string display, string expected)
+    {
+        var (store, path) = NewStore();
+        try
+        {
+            Assert.Null(store.Save("{\"display\":" + display + "}"));
+            var saved = new ConfigStore(path).Get();
+            Assert.Equal(expected, saved.Display.NetworkSpeedUnit);
+            var publicConfig = JsonSerializer.SerializeToElement(saved.ToPublic(), ConfigStore.WriteOpts);
+            Assert.Equal(expected, publicConfig.GetProperty("display").GetProperty("networkSpeedUnit").GetString());
+        }
+        finally { File.Delete(path); File.Delete(path + ".bak"); }
+    }
+
     [Fact]
     public void DisplayLanguageDefaultsAndExposesToPublic()
     {

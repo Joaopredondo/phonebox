@@ -17189,6 +17189,38 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.openOnPhone.pick': pick, 's.openOnPhone.all': all });
   }
 
+  const networkSpeedUnits = {
+    en: ['Network speed units', 'Bytes per second', 'Bits per second'],
+    tr: ['Ağ hızı birimi', 'Saniyede bayt', 'Saniyede bit'],
+    de: ['Einheit für Netzwerkgeschwindigkeit', 'Byte pro Sekunde', 'Bit pro Sekunde'],
+    fr: ['Unité de débit réseau', 'Octets par seconde', 'Bits par seconde'],
+    es: ['Unidad de velocidad de red', 'Bytes por segundo', 'Bits por segundo'],
+    it: ['Unità di velocità della rete', 'Byte al secondo', 'Bit al secondo'],
+    pt: ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    'pt-BR': ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    ro: ['Unitatea pentru viteza rețelei', 'Octeți pe secundă', 'Biți pe secundă'],
+    nl: ['Eenheid voor netwerksnelheid', 'Bytes per seconde', 'Bits per seconde'],
+    pl: ['Jednostka szybkości sieci', 'Bajty na sekundę', 'Bity na sekundę'],
+    ru: ['Единица скорости сети', 'Байты в секунду', 'Биты в секунду'],
+    el: ['Μονάδα ταχύτητας δικτύου', 'Byte ανά δευτερόλεπτο', 'Bit ανά δευτερόλεπτο'],
+    vi: ['Đơn vị tốc độ mạng', 'Byte mỗi giây', 'Bit mỗi giây'],
+    zh: ['网速单位', '字节每秒', '比特每秒'],
+    ja: ['ネットワーク速度の単位', 'バイト毎秒', 'ビット毎秒'],
+    ko: ['네트워크 속도 단위', '초당 바이트', '초당 비트'],
+    id: ['Satuan kecepatan jaringan', 'Bita per detik', 'Bit per detik'],
+    th: ['หน่วยความเร็วเครือข่าย', 'ไบต์ต่อวินาที', 'บิตต่อวินาที'],
+    uk: ['Одиниця швидкості мережі', 'Байти за секунду', 'Біти за секунду'],
+    hi: ['नेटवर्क गति की इकाई', 'बाइट प्रति सेकंड', 'बिट प्रति सेकंड'],
+    cs: ['Jednotka rychlosti sítě', 'Bajty za sekundu', 'Bity za sekundu'],
+    ar: ['وحدة سرعة الشبكة', 'بايت في الثانية', 'بت في الثانية'],
+    'zh-Hant': ['網路速度單位', '位元組／秒', '位元／秒'],
+  };
+  for (const [lang, [label, bytes, bits]] of Object.entries(networkSpeedUnits)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
+      's.net.speedUnit': label, 's.net.speedUnit.bytes': bytes, 's.net.speedUnit.bits': bits,
+    });
+  }
+
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';
