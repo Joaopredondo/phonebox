@@ -134,10 +134,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the local adb process on standard input: PhoneBox does not save it, log it or send it anywhere else, and it is not in
   any command line. adb keeps the pairing itself (in your user's `.android` folder, as for USB debugging), and while
   mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the paired phone by itself,
-  without another press of **Pair** or **Connect**. The agent never sets up or updates a phone that adb reaches over the
-  network, by address or by mDNS name, unless **Settings › Phone connection › Phone to use** names exactly that adb
-  serial; USB phones are used as before. To stop, turn Wireless debugging off on the phone, or remove this computer
-  under *Paired devices* there.
+  without another press of **Pair** or **Connect**. A phone you connect is remembered only when you tick **Remember this
+  phone** (off by default): its serial number, model name, last address and your two choices for it go into `wifi-adb-phones.json` next
+  to the config (readable only by your user on macOS and Linux; never sent anywhere). While **Reconnect remembered
+  phones automatically** is on (off by default), the agent runs `adb connect` again for a remembered phone that dropped off, asks adb for
+  its mDNS list (`adb mdns services`) to find a new port, and reads the phone's serial number over adb to make sure it
+  is the same phone; nothing else on the network is connected. The agent sets up and updates a remembered phone over
+  Wi-Fi, and any other phone that adb reaches over the network only when **Settings › Phone connection › Phone to use**
+  names exactly that adb serial; USB phones are used as before. To stop, forget the phone there, turn Wireless
+  debugging off on the phone, or remove this computer under *Paired devices* there.
 - **Claude Code conversation** (off by default): with Settings › Claude Code › "Show the conversation on the phone" on,
   tapping a Claude Code session in the sessions widget asks the agent for its last 30 messages (your prompts and
   Claude's replies, each cut at 4000 characters) and its last 12 steps. The agent reads them from that chat's file in
@@ -210,6 +215,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   any conversation content are never shown, stored or sent. Titles are read only while **Show Vibe session titles on
   the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
   scan and forgets what was read.
+- **Cline sessions** (off by default; **Settings › General › Cline sessions**): while enabled, the
+  agent scans the session records under `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`) and reads each
+  session's own file. Only the session id, the source, the status, the model, the times and the token counters are
+  kept for the panel, with the name of the working folder and a short id as the row's name; the working directory itself
+  is sent only while the title of the session is shared. The prompts, the replies and the tool arguments are never shown,
+  stored or sent. The first question of a session is never read either: a session without a title of its own shows its
+  short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
+  read only while **Show Cline session titles on the phone** is also on, and with it
+  off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

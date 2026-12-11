@@ -50,6 +50,8 @@ public sealed class AgentConfig
     public NightConfig Night { get; set; } = new();
     public DisplayConfig Display { get; set; } = new();
     public LanConfig Lan { get; set; } = new();
+    /// <summary>Settings › Phone connection › Wi-Fi ADB: connect remembered phones again by themselves.</summary>
+    public WifiAdbConfig WifiAdb { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
@@ -72,6 +74,10 @@ public sealed class AgentConfig
     public AntigravityConfig Antigravity { get; set; } = new();
     /// <summary>Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
     public VibeConfig Vibe { get; set; } = new();
+    /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
+    /// Cline writes in its own data folder; nothing is asked of the network.</summary>
+    [JsonPropertyName("cline")]
+    public ClineConfig Cline { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -559,6 +565,17 @@ public sealed class DisplayConfig
     public List<string>? RotationPages { get; set; }
 }
 
+public sealed class WifiAdbConfig
+{
+    /// <summary>
+    /// Connect the phones remembered by a manual Wi-Fi ADB Connect again when they drop off, finding a changed port through
+    /// adb's mDNS list (see <see cref="AdbAutoConnect"/>). Does nothing until a phone is remembered. Off by default, like
+    /// the other features that change what the agent does on the network; a malformed value reads as off.
+    /// </summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool AutoConnect { get; set; }
+}
+
 public sealed class LanConfig
 {
     /// <summary>Also accept the phone over Wi-Fi (HTTPS + token, paired over USB). Requires an agent restart.</summary>
@@ -710,6 +727,15 @@ public sealed class VibeConfig
     /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
     [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
     public int TimeoutSec { get; set; } = 90;
+}
+
+public sealed class ClineConfig
+{
+    /// <summary>Show recent Cline sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Cline session's title on the phone. The title is the one Cline wrote for the session, or
+    /// its first question, so it stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
+    public bool ShareSessionTitles { get; set; }
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
@@ -1546,6 +1572,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
+        c.WifiAdb ??= new();
         c.Updates ??= new();
         c.Ping ??= new();
         c.Ping.Host = c.Ping.Host?.Trim() ?? "";
@@ -1566,6 +1593,7 @@ public sealed partial class ConfigStore(string path)
         c.GentleShell ??= new();
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
+        c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
