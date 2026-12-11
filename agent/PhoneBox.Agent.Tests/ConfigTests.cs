@@ -574,6 +574,16 @@ public class ConfigTests
         Assert.Equal(expected, Load($$"""{ "display": { "finishToastSec": {{value}} } }""").Display.FinishToastSec);
     }
 
+    // #1379: high-risk second tap stays on by default and reaches the phone through ToPublic
+    [Fact]
+    public void ConfirmHighRiskSecondTapDefaultsOnAndIsPublic()
+    {
+        Assert.True(Load("{}").Display.ConfirmHighRiskSecondTap);
+        Assert.False(Load("""{ "display": { "confirmHighRiskSecondTap": false } }""").Display.ConfirmHighRiskSecondTap);
+        var display = JsonSerializer.SerializeToElement(Load("{}").ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.True(display.GetProperty("confirmHighRiskSecondTap").GetBoolean());
+    }
+
     [Fact]
     public void TemplatesExpandIntoWidgets()
     {
