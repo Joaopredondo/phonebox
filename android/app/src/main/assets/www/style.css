@@ -1540,7 +1540,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
    avatars, then only the name and the buttons; two rows tall or more: stacked, the buttons in a row at the bottom. */
 .w-discord-bar { --dcb-ring: #5865f2; background: #5865f2; border-color: #5865f2; color: #fff; }
 .w-discord-bar[data-discord-bar-background] { --dcb-ring: var(--bg); background: var(--tile-card); border-color: var(--line); color: var(--text); }
-.w-discord-bar[data-discord-bar-background="custom"] {
+/* .w too: above the tile surfaces of appearance.css (cards, seamless, flat), so the chosen colour shows on any of them */
+.w.w-discord-bar[data-discord-bar-background="custom"] {
   --dcb-ring: rgba(var(--discord-bar-bg-rgb), var(--tile-fill, 1));
   background: var(--dcb-ring);
 }
@@ -1566,6 +1567,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcb-btn .ico { width: 22px; height: 22px; flex: none; }
 .dcb-btn.on { background: #fff; color: #da373c; }
 .dcb-btn.leave { background: #da373c; }
+/* On the theme's own tile the buttons take the theme's colours: white on a dark fill was about 2:1 on the white theme */
+.w-discord-bar[data-discord-bar-background="theme"] .dcb-btn:not(.on):not(.leave):not(.live) { background: var(--card-hi); color: var(--text); }
 .dcb-btn:disabled { opacity: .6; }
 .dcb-btn.busy { opacity: .55; }
 .dcb-btn:active { transform: scale(.95); }

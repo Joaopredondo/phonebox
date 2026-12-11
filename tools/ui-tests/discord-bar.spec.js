@@ -55,6 +55,43 @@ test('Discord blue stays the default and theme and custom backgrounds follow til
   await expect(bars.nth(3)).toHaveCSS('background-color', /^rgba\(\d+, \d+, \d+, 0\)$/);
 });
 
+test('a custom colour shows on every tile surface, not the surface\'s own background', async ({ page }) => {
+  const options = { backgroundMode: 'custom', backgroundColor: '#4d2c56' };
+  const styles = ['cards', 'seamless', 'flat'];
+  await show(page, styles.map((style, i) => ({ ...bar('s' + i, 0, i, 12, 1, options), appearance: { useGlobalFill: false, widgetFill: 100, style } })));
+  const bars = page.locator('.w-discord-bar');
+  await expect(bars).toHaveCount(styles.length);
+  for (let i = 0; i < styles.length; i++) {
+    await expect(bars.nth(i)).toHaveAttribute('data-widget-surface', styles[i]);
+    await expect(bars.nth(i)).toHaveCSS('background-color', 'rgb(77, 44, 86)');
+  }
+});
+
+test('on the white theme a Theme tile bar draws its buttons in the theme\'s colours', async ({ page }) => {
+  await page.goto('/panel/');
+  await page.evaluate((widgets) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], display: { theme: 'white' },
+      discord: { screenShare: true, chat: true }, pages: [{ id: 'home', title: 'Home', enabled: true, widgets }] }));
+  }, [bar('b', 0, 0, 12, 1, { backgroundMode: 'theme' })]);
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'white');
+  const mute = page.locator('.w-discord-bar .dcb-btn.mute');
+  await expect(mute).toBeVisible();
+  const ratio = await mute.evaluate((el) => {
+    const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+    const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const cs = getComputedStyle(el);
+    const [r, g, b, a = 1] = rgb(cs.backgroundColor);
+    const under = 255; // the white theme's tile
+    const bg = [r, g, b].map((v) => v * a + under * (1 - a));
+    const [l1, l2] = [lum(rgb(cs.color)), lum(bg)].sort((x, y) => y - x);
+    return (l1 + 0.05) / (l2 + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
 test('changing the background of a mounted Discord bar removes its old tint', async ({ page }) => {
   await show(page, [bar('b', 0, 0, 12, 1)]);
   const result = await page.evaluate(async () => {
