@@ -2182,7 +2182,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Dry": "خشک",
       "ECB · ": "ECB · ",
       "Edge {n}°": "لبه {n}°",
-      "Emergency mute": "بی‌صتاسازی اضطراری",
+      "Emergency mute": "بی‌صداسازی اضطراری",
       "Enable listening in desktop settings": "شنود را در تنظیمات دسکتاپ فعال کنید",
       "Enable power controls in desktop settings": "کنترل‌های انرژی را در تنظیمات دسکتاپ فعال کنید",
       "Estimated spend": "هزینه برآوردی",
