@@ -143,10 +143,13 @@ test('every translated key is really translated, and the rest fall back to Engli
 test('microphone layouts are translated in every language', async ({ page }) => {
   await page.goto('/panel/');
   const gaps = await page.evaluate(() => {
-    const { LANGUAGES, CATALOG } = window.PhoneBoxI18n;
+    const { LANGUAGES, CATALOG, STRINGS } = window.PhoneBoxI18n;
     return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
-      ['Layout', 'Classic', 'Big'].filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label))
-        .map(label => `${code}:${label}`));
+      [
+        ...['Layout', 'Classic', 'Big', 'Mute only', 'Microphone gain, mute and live activity, with a Mute only layout.']
+          .filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label)),
+        ...['w.microphoneMuted', 'w.microphoneUnmuted'].filter(key => !STRINGS[code]?.[key] || STRINGS[code][key] === STRINGS.en[key]),
+      ].map(label => `${code}:${label}`));
   });
   expect(gaps).toEqual([]);
 });
@@ -222,6 +225,77 @@ test('the widget catalog translates by its English text (pt-BR)', async ({ page 
   expect(out.desc).toContain('Relógio');
   expect(out.category).toBe('Clima & céu');
   expect(out.untouched).toBe('not in the catalog');
+});
+
+test('the Home Assistant voice settings are translated (pt-BR)', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    I18n.setLang('pt-BR');
+    return {
+      name: I18n.tc('Home Assistant voice'),
+      language: I18n.tc("Language (e.g. en-US; blank = the phone's)"),
+      tts: I18n.tc('Speak the Home Assistant response on the phone'),
+    };
+  });
+  expect(out.name).toBe('Voz do Home Assistant');
+  expect(out.language).toBe('Idioma (p. ex. en-US; vazio = idioma do telefone)');
+  expect(out.tts).toBe('Falar a resposta do Home Assistant no telefone');
+});
+
+test('Home Assistant voice errors are translated (pt-BR)', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    I18n.setLang('pt-BR');
+    return {
+      widgetDisabled: I18n.t('w.haVoice.widgetDisabled'),
+      setup: I18n.t('w.haVoice.setupRequired'),
+      status: I18n.t('w.haVoice.status', { status: 401 }),
+      timeout: I18n.t('w.haVoice.timeout'),
+    };
+  });
+  expect(out.widgetDisabled).not.toContain('not enabled');
+  expect(out.setup).toContain('Configurações');
+  expect(out.status).toBe('O Home Assistant respondeu 401');
+  expect(out.timeout).toContain('não respondeu');
+});
+
+test('Home Assistant voice control strings exist in every locale', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(async () => {
+    const I18n = window.PhoneBoxI18n;
+    const controlKey = 'w.haVoice.controlOff';
+    const controlLabel = 'Allow voice requests to Home Assistant from the phone';
+    const missingStrings = I18n.LANGUAGES.filter(({ code }) =>
+      code !== 'en' && (
+      typeof I18n.STRINGS[code]?.[controlKey] !== 'string' ||
+      !I18n.STRINGS[code][controlKey].trim() ||
+      I18n.STRINGS[code][controlKey] === I18n.STRINGS.en[controlKey]
+      )
+    ).map(({ code }) => code);
+    const missingCatalog = I18n.LANGUAGES.filter(({ code }) =>
+      code !== 'en' && (!I18n.CATALOG[code]?.[controlLabel]?.trim() ||
+        I18n.CATALOG[code][controlLabel] === controlLabel)
+    ).map(({ code }) => code);
+    const special = {};
+    for (const code of ['pt-BR', 'vi', 'el']) {
+      I18n.setLang(code);
+      special[code] = {
+        message: I18n.t(controlKey),
+        label: I18n.tc(controlLabel),
+      };
+    }
+    return { missingStrings, missingCatalog, special };
+  });
+  expect(out.missingStrings).toEqual([]);
+  expect(out.missingCatalog).toEqual([]);
+  expect(out.special['pt-BR'].message).not.toContain('Turn on');
+  expect(out.special['pt-BR'].label).not.toBe('Allow voice requests to Home Assistant from the phone');
+  expect(out.special.vi.message).not.toContain('Turn on');
+  expect(out.special.vi.label).not.toBe('Allow voice requests to Home Assistant from the phone');
+  expect(out.special.el.message).not.toContain('Turn on');
+  expect(out.special.el.label).not.toBe('Allow voice requests to Home Assistant from the phone');
 });
 
 // A JavaScript object literal keeps the last of two equal keys without a warning, so a key defined twice in one

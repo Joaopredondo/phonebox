@@ -58,6 +58,43 @@ test('the finished toast can be turned off, and the needs-input toast still show
   expect(r.text).toContain('permission prompt');
 });
 
+for (const [name, display, hasStrengthBridge, expected] of [
+  ['the default', {}, true, [['0,70,110,70']]],
+  ['a single pulse at 35%', { finishVibrationPattern: 'single', finishVibrationStrength: 'soft' }, true, [['0,70', 35]]],
+  ['a long pulse on an older app', { finishVibrationPattern: 'long', finishVibrationStrength: 'strong' }, false, [['0,240']]],
+  ['vibration disabled', { vibrate: false, finishVibrationPattern: 'long', finishVibrationStrength: 'medium' }, true, []],
+]) {
+  test(`completion vibration uses ${name}`, async ({ page }) => {
+    await page.addInitScript((strength) => {
+      window.__vibrations = [];
+      window.Android = { buzz: (key, pattern) => window.__vibrations.push([pattern]) };
+      if (strength) window.Android.buzzAtStrength = (key, pattern, percent) => window.__vibrations.push([pattern, percent]);
+    }, hasStrengthBridge);
+    await load(page, display);
+    await run(page, 'busy', 'idle', 'idle');
+    const read = () => page.evaluate(() => window.__vibrations);
+    expect(await read()).toEqual(expected);
+    await run(page, 'waiting');
+    expect(await read()).toEqual(display.vibrate === false ? expected : [...expected, ['0,90,90,90,90,160']]);
+  });
+}
+
+test('Display saves and reloads completion vibration options', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  const pattern = page.getByLabel('Completion vibration pattern');
+  const strength = page.getByLabel('Completion vibration strength');
+  await page.waitForFunction(() => typeof document.getElementById('finishVibrationPattern')?.onchange === 'function');
+  await expect(pattern).toHaveValue('default');
+  await expect(strength).toHaveValue('default');
+  await pattern.selectOption('long');
+  await strength.selectOption('medium');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.reload();
+  await expect(pattern).toHaveValue('long');
+  await expect(strength).toHaveValue('medium');
+});
+
 // #1164: the finished toast stays as long as Settings › Display says (3 s by default, up to 30 s, or until tapped). The
 // needs-input toast keeps its own timing.
 const toastOn = (page) => page.evaluate(() => document.getElementById('toast').classList.contains('on'));
@@ -131,6 +168,63 @@ test('without finishSound a finished session stays silent', async ({ page }) => 
   await load(page, {});
   await run(page, 'busy', 'idle');
   expect(await tones(page)).toEqual([]);
+});
+
+const codexFrames = (page, ...frames) => page.evaluate(async (updates) => {
+  const { applyWork } = await import('/panel/main.js');
+  const toast = document.getElementById('toast');
+  toast.className = 'toast';
+  for (const sessions of updates) {
+    applyWork({ sessions: sessions.map(s => ({ id: 'codex:toast', name: 'Build', tool: 'codex', ...s })) });
+  }
+  return { notes: window.__tones.length, toast: toast.classList.contains('on'), text: toast.textContent };
+}, frames);
+
+test('Codex chimes for a completion even when the next turn already started', async ({ page }) => {
+  await load(page, { finishSound: true });
+  const busy = { status: 'busy', codexCompletedAt: 0 };
+  await codexFrames(page, [busy]);
+  const next = { status: 'busy', codexCompletedAt: Date.now() + 1000 };
+  const completed = await codexFrames(page, [next]);
+  expect(completed.notes).toBe(3);
+  expect(completed.text).toContain('Build finished');
+  expect((await codexFrames(page, [], [busy], [next])).notes).toBe(3);
+  expect((await codexFrames(page, [{ ...next, codexCompletedAt: next.codexCompletedAt + 1 }])).notes).toBe(6);
+});
+
+test('Codex stays silent on inactivity and cancellation, then chimes for a late completion', async ({ page }) => {
+  await load(page, { finishSound: true });
+  const busy = { status: 'busy', codexCompletedAt: 0 };
+  const idle = { ...busy, status: 'idle' };
+  const quiet = await codexFrames(page, [busy], [{ ...idle, outcome: 'aborted' }], [busy], [idle]);
+  expect(quiet.notes).toBe(0);
+  expect(quiet.toast).toBe(false);
+  expect((await codexFrames(page, [{ ...idle, outcome: 'completed', codexCompletedAt: Date.now() + 1000 }])).notes).toBe(3);
+});
+
+test('Codex ignores old completions and chimes for a new session that finishes between updates', async ({ page }) => {
+  await load(page, { finishSound: true });
+  const now = Date.now();
+  const old = { status: 'idle', codexCompletedAt: now - 60_000 };
+  expect((await codexFrames(page, [old], [{ ...old, id: 'codex:old' }])).notes).toBe(0);
+  expect((await codexFrames(page, [{ ...old, id: 'codex:new', codexCompletedAt: now + 1_000 }])).notes).toBe(3);
+});
+
+test('older Codex feeds still chime when a busy turn reports completion', async ({ page }) => {
+  await load(page, { finishSound: true });
+  const busy = { status: 'busy' };
+  const aborted = { status: 'idle', outcome: 'aborted' };
+  expect((await codexFrames(page, [busy], [aborted])).notes).toBe(0);
+  expect((await codexFrames(page, [busy], [{ ...aborted, outcome: 'completed' }])).notes).toBe(3);
+});
+
+test('upgrading the agent does not replay a Codex completion already delivered by the old agent', async ({ page }) => {
+  await load(page, { finishSound: true });
+  const busy = { status: 'busy' };
+  const done = { status: 'idle', outcome: 'completed', since: Date.now() + 1000 };
+  expect((await codexFrames(page, [busy], [done])).notes).toBe(3);
+  expect((await codexFrames(page, [{ ...done, codexCompletedAt: done.since }])).notes).toBe(3);
+  expect((await codexFrames(page, [{ ...busy, codexCompletedAt: done.since + 1000 }])).notes).toBe(6);
 });
 
 test('the night screen keeps the chime silent', async ({ page }) => {

@@ -2,12 +2,128 @@
 
 ## Unreleased
 
-- Linux, Spectrum bars: the **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux
-  always showed everything the computer plays. The agent reads only the shown player's own stream with
-  `parec --monitor-stream` (PipeWire, behind Show sound levels on Linux), so Discord, a game or a system sound no
-  longer move the bars. The bars stay silent while the player is paused, and follow a swipe to another player. The
-  capture has the same guards as the output's: if the stream goes away, it is never moved to a microphone. The
-  option no longer says "Windows:" (24 languages).
+- **Spectrum bars follow the shown player on Linux (#1380, [mikicolmena](https://github.com/mikicolmena))**: the
+  **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux always showed everything the
+  computer plays. The agent reads only the shown player's own stream with `parec --monitor-stream` (PipeWire, behind
+  Show sound levels on Linux), so Discord, a game or a system sound no longer move the bars. The bars stay silent while
+  the player is paused, and follow a swipe to another player. The capture has the same guards as the output's: if the
+  stream goes away, it is never moved to a microphone. The option no longer says "Windows:" (24 languages).
+- **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
+  sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
+  before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
+  **Free**) and usage.
+- **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
+  System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
+  and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
+  another way there, and the container-unit fill-in also covers such fallbacks.
+- **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
+  when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
+  **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly
+  limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
+  in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
+  longer shows its token on the command line, is not fixed yet.
+- **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
+  Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
+  Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
+  Windows the owner can delete the file and move a new one in while PhoneBox reads it. Before, that delete failed, and a
+  save through a temp file could leave Claude Code's renewed token behind and sign it out later. A plain rename over an
+  open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
+  changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
+  reads the settings file exclusively, so it never rewrites a half-saved one.
+
+## 0.11.0 — 2026-12-09
+
+- **Custom fonts (#1405, #1495, [enesoglu](https://github.com/enesoglu))**: upload a TTF, OTF or WOFF2 file up to 4 MB
+  in **Settings › Appearance** and use it at the panel, page or widget level.
+- **Task board** widget (Web & data) and an **a Trello card is due** rule: the open Trello cards assigned to you by due
+  date, overdue in red and today's in the accent colour, with their board, list and labels; optionally only some
+  boards, done cards and cards without a due date. Read-only, with an API key and a read-only token kept write-only in
+  **Settings › General › Trello**: two GET requests to `api.trello.com` every 5 minutes, only while a widget or an
+  enabled rule uses them. The phone gets titles, dates, board, list and label names, never descriptions, comments,
+  members or links; **Open cards on the PC** (off by default, checked for the widget that asks) opens a card in the
+  computer's browser by its id. See
+  docs/TRELLO.md (#980, [Varucard](https://github.com/Varucard)).
+- **Wallpaper crop (#1399, #1400, [Rontaro](https://github.com/Rontaro))**: click the wallpaper's thumbnail in
+  **Settings › Display** to choose which part of the picture is shown and how far it is zoomed, like a page's own
+  picture; the crop dialog now frames a blurred picture the way the panel does, and a malformed crop value in
+  `config.json` reads as the default instead of failing the file.
+- **Network scale floor (#1422, #1448, [metergames](https://github.com/metergames))**: a **Minimum network chart scale
+  (KB/s, 0 = automatic)** option on the Metric tile (Network) and on the Chart widget's Download/Upload series, so a
+  quiet connection no longer fills the graph.
+- **macOS: lighter system readings (#1428, #1432, [oa1mgo](https://github.com/oa1mgo))**: GPU, memory, swap and network
+  counters are read in-process instead of starting `ioreg`, `vm_stat` and `sysctl`.
+- **macOS swap (#1506)**: read swap usage correctly when macOS reports fractional values with a decimal comma.
+- **Antigravity discovery backs off (#1428, #1436, [oa1mgo](https://github.com/oa1mgo))**: while Antigravity isn't
+  installed, the quota card looks for it every 5 minutes instead of every 30 s; a refresh still looks at once.
+- **Microphone icon in the widget picker (#1449, [metergames](https://github.com/metergames))**: the Microphone widget
+  has its icon again in Settings, and a missing icon falls back to a generic one instead of an empty box.
+- **Neumorphism and Disable shadows (#1466, [wesley-prado](https://github.com/wesley-prado))**: a transparent Custom
+  HTML widget gets no hairline border.
+- **Computer time** widget (System) (#1435, #1478, [Rontaro](https://github.com/Rontaro)): the time spent in each app
+  today and over the last 7 days, Windows first. Off by default in **Settings › General › Computer time**; it records
+  only app names and minutes (no window titles or paths), keeps 30 days on the computer, has an ignore list and a
+  Clear button, and stores nothing while off. See PRIVACY.md.
+- **Depth theme (#1453, [Aatif70](https://github.com/Aatif70))**: the panel as smoked-glass cards floating over a room
+  lit by the accent or the playing album, with the most-used cards a layer nearer; while you swipe, the pages in view
+  step back. Available in **Settings › Display › Theme**; Disable shadows, e-ink and reduced motion are respected.
+- **Pixel shift distance (#986, #1447, [metergames](https://github.com/metergames))**: OLED burn-in protection can move
+  the widgets 2, 4 or 8 px. 2 px stays the default and moves the whole panel as before; at 4 and 8 px only the widgets
+  move, inside the page margins, and the page dots and approval buttons stay in place.
+- **Pushed value initial value (#1419, #1443, [enesoglu](https://github.com/enesoglu))**: a Pushed value widget can show
+  a value of your choice, in its chosen style, until the first value arrives, and again after a DELETE.
+- **Media play/pause (#1427, [rshd123](https://github.com/rshd123))**: the button keeps the state you tapped until the
+  player reports it (if it never does, the button goes back after a short wait), instead of flipping back for a
+  second or two; a seek's position holds the same way.
+- **nvidia-smi only while needed (#1474, #1486, [betoavila92389-oss](https://github.com/betoavila92389-oss))**:
+  `nvidia-smi` runs only while a panel is reading and an enabled page shows GPU data. On Linux it also lets a laptop's
+  discrete GPU sleep where the kernel's runtime power management is on: after ten seconds at 0 % it stops asking, and while the GPU sleeps the panel shows it at 0 %
+  without waking it.
+- **WorkBuddy sessions (#1396, #1397, #1502)**: show the chat's own title when title sharing is enabled, mark finished
+  chats complete in Session Monitor, and keep chat titles out of new approval log entries while sharing is off.
+- **Now Playing artwork (#1484)**: choose whether to fit the full album cover in the widget.
+- **Session completion vibration (#1476)**: choose the vibration used by the Android app when an AI session finishes.
+- **Settings Revert (#1433)**: restore the previous image when discarding a replacement or removal.
+- **USB device discovery (#1428, #1441)**: listen for ADB device changes instead of polling continuously.
+- **Configuration reads (#1428, #1440)**: cache file metadata checks for frequently accessed settings.
+
+## 0.10.20 — 2026-12-08
+
+- **Microphone widget (#1408, #1423)**: added a mute-only layout to the Microphone widget.
+- **RAM stat tile (#1416)**: show RAM usage percentage as the main tile value, with used/total GB as the detail line.
+- **Android Lock Task mode (#1421)**: leave Device Owner-managed `LOCK_TASK_MODE_LOCKED` sessions alone when PhoneBox's own screen-pinning setting is disabled.
+- **Antigravity quota discovery (#1428)**: scan `Process.GetProcesses()` once per discovery pass instead of once per process name.
+
+## 0.10.19 — 2026-12-08
+
+- **Linux Now Playing cover art (#1414)**: decode `data:` base64 image URIs from `mpris:artUrl`, follow public HTTP redirects for album art URLs, and recognize Brave/Edge/Opera Chromium temp cover files.
+- **Codex completion chimes (#1410)**: fix false and missed completion chimes by tracking real turn boundaries and ignoring non-turn/stale state transitions.
+
+## 0.10.18 — 2026-12-07
+
+- **Top memory processes (#1409)**: `/api/procs` now always includes the highest-RAM process groups alongside the highest-CPU ones (and the panel requests `top=200`), so idle high-memory processes are never dropped on busy systems.
+- **Linux Now Playing cover art (#1407)**: include the local file's modification time and size in the `file://` artwork cache key so players like Firefox that overwrite the same `mpris:artUrl` file reload the new cover.
+
+## 0.10.17 — 2026-12-07
+
+- **Neumorphism theme (#1371)**: soft raised and inset surfaces lit from the top left, available in Display › Theme.
+- **Apps to show (#1404)**: optional package filter in the Apps (this device) widget so only chosen apps are shown.
+- **Session completion chimes (#1403)**: prevent duplicate completion notifications triggered by Codex automatic approval reviews.
+
+## 0.10.16 — 2026-12-07
+
+- **Android 5.0 x86 / WebView 86 crash (#1402)**: avoid in-place CSSOM edits on active `<link>` stylesheets in `cq-units.js` and `appearance.js` on older Android WebViews (replace with a `<style>` copy instead), preventing the renderer SIGSEGV a few seconds after launch.
+- **Open on phone device picker (#1320, #1395)**: choose which connected phones respond to *Open on phone* in Settings.
+- **macOS Now Playing helper (#695, #1391)**: read Now Playing from a persistent helper process (`MacMediaStream`) instead of spawning per-poll subprocesses.
+
+- **Crypto widget on a phone without its own internet**: the agent's feed proxy now sends a User-Agent. CoinGecko refused requests without one (403), so a phone that reaches the internet only through the computer (USB) kept showing the prices it cached days ago.
+- **Crypto, exchange and air quality widgets**: a panel that starts before its network is up no longer keeps showing the prices, rates or air reading it cached last time for the whole refresh interval (5 minutes for crypto, an hour for exchange rates). The widget shows the old copy and tries again within a minute.
+
+## 0.10.15 — 2026-12-07
+
+- **Claude quota card (#1386)**: only show the **Monthly spend** ring when window limits are empty (Enterprise / spend-limit accounts), so Pro and Max accounts with extra usage turned on no longer show a third spend ring.
+- **Agent update download stall timeout (#1389)**: abort release asset downloads if no bytes arrive for 60 seconds, delete the partial `.part` file on failure, and log download start and failure in `agent.log`.
+- **Antigravity quotas (#1387)**: keep native Antigravity Gemini limits when fresh CodexBar data omits them.
+- **Windows screen camera (#1385)**: opt-in option to show this computer's screen in a Camera widget on Windows.
 
 - Linux, Now Playing: the volume row now changes the playing app's own volume on Linux too, as it already did on Windows (#1178).
   Before, Linux always changed the whole computer's volume, so turning down a YouTube video also turned down Discord. The agent now matches the MPRIS player
