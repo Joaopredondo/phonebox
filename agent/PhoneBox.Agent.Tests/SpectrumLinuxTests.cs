@@ -168,6 +168,20 @@ public sealed class SpectrumLinuxTests : IDisposable
     }
 
     [Fact]
+    public void AReaderOfAStoppedCaptureWritesNothing()
+    {
+        // a swipe to another player stops the old parec; bytes its reader still had must not show as the new player's
+        var data = new byte[8];
+        BitConverter.TryWriteBytes(data.AsSpan(0), (short)16384); BitConverter.TryWriteBytes(data.AsSpan(2), (short)16384);
+        BitConverter.TryWriteBytes(data.AsSpan(4), (short)16384); BitConverter.TryWriteBytes(data.AsSpan(6), (short)16384);
+        using var spectrum = new SpectrumAnalyzer(Config(linuxLevels: true), NullLogger<SpectrumAnalyzer>.Instance);
+        spectrum.ReadFrames(new Pieces(data, 8), capture: 1); // the current capture is 0
+        Assert.Equal([0f, 0f], spectrum.RingSnapshot(2));
+        spectrum.ReadFrames(new Pieces(data, 8), capture: 0);
+        Assert.Equal([0.5f, 0.5f], spectrum.RingSnapshot(2));
+    }
+
+    [Fact]
     public void ACaptureWhoseReaderCannotStartIsStopped()
     {
         if (!OperatingSystem.IsLinux()) return;

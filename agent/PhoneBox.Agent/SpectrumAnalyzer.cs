@@ -463,6 +463,8 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     private readonly float[] _last = new float[FftSize];
     private int _ringPos, _ticking, _tickCount;
     private long _lastAudio;
+    // under _ring: bumped when a capture stops, so a reader of an earlier parec cannot write into the next one's ring
+    private int _capture;
     private System.Diagnostics.Process? _parec;
     private string? _sink;
     private bool _followsPlayer; // under _gate: this run reads the shown player's stream ("Now playing" mode)
@@ -612,7 +614,9 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
                 _ = process.StandardError.ReadToEndAsync();
                 try
                 {
-                    StartReader(() => Read(process));
+                    int capture;
+                    lock (_ring) capture = _capture;
+                    StartReader(() => Read(process, capture));
                     _timer = new System.Threading.Timer(_ => Tick(), null, 0, 1000 / Fps);
                 }
                 catch { StopLocked(); throw; } // no reader or no timer: parec is not left running unread
@@ -632,9 +636,9 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     /// <summary>For tests: starts the capture's reader (Thread.Start can fail when resources run out).</summary>
     internal Action<ThreadStart> StartReader { get; init; } = read => new Thread(read) { IsBackground = true, Name = "PhoneBox spectrum" }.Start();
 
-    private void Read(System.Diagnostics.Process process)
+    private void Read(System.Diagnostics.Process process, int capture)
     {
-        try { ReadFrames(process.StandardOutput.BaseStream); }
+        try { ReadFrames(process.StandardOutput.BaseStream, capture); }
         catch { }
         // ended by itself (the output went away): stopped, and started again by the next ask
         lock (_gate)
@@ -650,7 +654,7 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     /// Downmixes 16-bit stereo frames into the ring as they arrive. A read may end inside a frame (5 bytes, then 3): the
     /// bytes of an unfinished frame are kept for the next read, so no frame is lost or misaligned.
     /// </summary>
-    internal void ReadFrames(Stream stream)
+    internal void ReadFrames(Stream stream, int capture = -1)
     {
         var buffer = new byte[LinuxRate / 50 * 4]; // 20 ms of 16-bit stereo
         var kept = 0;
@@ -661,8 +665,13 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
             var whole = have - have % 4;
             if (whole > 0)
             {
-                lock (_ring) _ringPos = Downmix(buffer.AsSpan(0, whole), 2, 16, false, 4, 1f, _ring, _ringPos);
-                Interlocked.Exchange(ref _lastAudio, Now);
+                lock (_ring)
+                {
+                    // this parec's capture was stopped (another player now): its last bytes are not the new one's
+                    if (capture >= 0 && capture != _capture) return;
+                    _ringPos = Downmix(buffer.AsSpan(0, whole), 2, 16, false, 4, 1f, _ring, _ringPos);
+                    Interlocked.Exchange(ref _lastAudio, Now);
+                }
             }
             kept = have - whole;
             if (kept > 0) buffer.AsSpan(whole, kept).CopyTo(buffer); // the start of the next frame
@@ -724,7 +733,7 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         _stream = null;
         // the next capture (another player's stream) must not show this one's last samples as its own
         Interlocked.Exchange(ref _lastAudio, 0);
-        lock (_ring) { Array.Clear(_ring); _ringPos = 0; }
+        lock (_ring) { Array.Clear(_ring); _ringPos = 0; _capture++; }
         _timer?.Dispose();
         _timer = null;
         _frame = null;
