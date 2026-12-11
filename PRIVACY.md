@@ -298,10 +298,12 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   computer until its 30 days are over or you press **Clear recorded times** in Settings, which deletes the file
   (if another program is holding it, Settings says so and the agent tries again while it runs).
 - **The phone's own music in Now playing** (Android, off by default; **Phone bridge › Show the phone's music in Now
-  playing**): while it is on, the app reads the title, artist, album, position and cover picture of the song another app
-  is playing on the phone (Android's media sessions, which needs Notification access to PhoneBox) and shows it in the
-  panel's Now playing widget when the computer plays nothing; its buttons then control that app on the phone. The song
-  stays on the phone: it is not sent to the computer, stored, or logged, and nothing is read from notifications for it.
+  playing** with a Mac, **Phone music** in the page overview on Windows and Linux): while it is on, the app reads the
+  title, artist, album, position and cover picture of the song another app is playing on the phone (Android's media
+  sessions, which needs Notification access to PhoneBox) and shows it in the panel's Now playing widget when the computer
+  plays nothing, or also while the computer plays when the widget's **Source** is **Auto (phone first)** or **Phone
+  only**; its buttons then control that app on the phone. The song stays on the phone: it is not sent to the computer,
+  stored, or logged, and nothing is read from notifications for it.
 - **The phone's own apps** (the **Apps (this device)** widget): when the widget asks (on start, every ten minutes and
   after an app is installed or removed), the app reads the names and icons of the phone's launcher apps and keeps the
   icons in its cache, deleting those of removed apps. Once no widget has asked for 12 minutes (it was removed, or its
