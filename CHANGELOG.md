@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
+  can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
+  feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
+  the one next to it needs its currency; cross rates go through USD, and each quote names its source and observation date.
 - **Browser extensions may send a tab to the Camera widget (#1579, [robsonbaioco](https://github.com/robsonbaioco))**:
   **Settings › General › Cameras › Browser extensions allowed to send a tab** takes extension IDs, empty by default.
   A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
