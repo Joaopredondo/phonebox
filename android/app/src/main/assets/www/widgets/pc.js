@@ -9,7 +9,8 @@ import { canKillAnywhere, dialEl, every } from './helpers.js';
 // give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a swipe
-// on the pager would: not one that starts on something that keeps sideways moves for itself (touch-action, as for the
+// on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page whose
+// own sideways gestures don't say so keeps them): not one that starts on something that keeps sideways moves for itself (touch-action, as for the
 // pager, #487, a form control or editable text, or a box that scrolls sideways), and not one whose touchstart, touchmove
 // or touchend the page cancelled (preventDefault): that is read once the event has reached all of the page's own
 // listeners, those it adds to window after the prelude's included. The swipe is measured on the screen: the frame's own coordinates move with it when the swipe
@@ -138,8 +139,9 @@ W.html = {
       if (m.phonebox === 'goto') gotoPageRef(m.page);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
       if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
-      // a sideways swipe inside the frame, which the pager never sees: only from the page on screen
-      if (m.phonebox === 'swipe' && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
+      // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
+      // page on screen
+      if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
     };
     window.addEventListener('message', onMsg);
     return {
