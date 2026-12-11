@@ -1,5 +1,6 @@
-using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -7,12 +8,15 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// Forwards Linux system notifications to the panel. Text is held in memory only and never logged.
-/// Only active when <see cref="ComputerNotificationsConfig.Enabled"/> is true and the config allows the app.
+/// The listener runs only while <see cref="ComputerNotificationsConfig.Enabled"/> is on and the allow-list names at
+/// least one app; only apps on the allow-list are forwarded.
 /// </summary>
 public sealed class ComputerNotifications : IHostedService, IDisposable
 {
     private const int MaxTitle = 200, MaxText = 2000, MaxApp = 100;
     private const int MaxQueued = 50;
+    /// <summary>Lines one Notify call may take before its buffer is dropped (a body can span lines).</summary>
+    private const int MaxCallLines = 200;
     private const int BurstLimit = 10, BurstWindowMs = 10_000;
     private const int SwitchCheckMs = 5000;
 
@@ -34,15 +38,15 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         _config = config;
         _push = push;
         _log = log;
-        _listener = DesktopNotifications.TryCreate(OnDbusLine, OnListenerEnded);
+        _listener = DesktopNotifications.TryCreate(OnDbusLine);
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _worker = Task.Run(WorkerAsync);
-        // Start listener only if enabled - respects privacy guarantee
-        if (IsEnabled) EnsureListenerRunning();
+        // Start listener only if enabled with apps to allow - respects privacy guarantee
+        if (ShouldListen(_config.Get().ComputerNotifications)) EnsureListenerRunning();
         return Task.CompletedTask;
     }
 
@@ -61,7 +65,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         {
             while (!_stop?.Token.IsCancellationRequested == true)
             {
-                if (IsEnabled)
+                if (ShouldListen(_config.Get().ComputerNotifications))
                 {
                     // Ensure listener is running only when enabled
                     EnsureListenerRunning();
@@ -70,8 +74,9 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 }
                 else
                 {
-                    // Stop listener when disabled
+                    // Stop listener when disabled or the allow-list is empty, and drop what was read but not sent
                     _listener?.Stop();
+                    Discard();
                 }
 
                 await Task.Delay(delay, _stop?.Token ?? CancellationToken.None);
@@ -84,7 +89,21 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         }
     }
 
-    private bool IsEnabled => _config.Get().ComputerNotifications.Enabled;
+    /// <summary>Notifications are read only while the switch is on and the allow-list names an app.</summary>
+    internal static bool ShouldListen(ComputerNotificationsConfig config) => config.Enabled && config.Apps is { Count: > 0 };
+
+    private static bool Allows(ComputerNotificationsConfig config, string app) =>
+        ShouldListen(config) && config.Apps.Contains(app, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Drops queued notifications and a partly read call, so nothing read before a switch-off is sent later.</summary>
+    private void Discard()
+    {
+        lock (_gate)
+        {
+            _queue.Clear();
+            _lineBuffer.Clear();
+        }
+    }
 
     private void EnsureListenerRunning()
     {
@@ -104,7 +123,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             {
                 var window = _burstWindows[app];
                 window.Times.RemoveAll(t => now - t >= BurstWindowMs);
-                if (window.Times.Count == 0) _burstWindows.Remove(app);
+                // a window that still holds notifications stays until its summary is sent
+                if (window.Times.Count == 0 && window.Held == 0) _burstWindows.Remove(app);
             }
 
             // Clean up old dedup keys (keep last MaxQueued)
@@ -126,13 +146,16 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 iconBytes = TryReadIcon(pending.AppIcon);
             }
 
-            // Apply dedup and burst limit checks, then emit
+            // Apply dedup and burst limit checks, then emit. The settings are read again here: the switch, the
+            // allow-list or Title only may have changed since the notification was queued.
+            var config = _config.Get().ComputerNotifications;
+            if (!Allows(config, pending.App)) continue;
             lock (_gate)
             {
                 if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId)) continue;
 
                 var summary = pending.Title; // Already capped at enqueue
-                var body = pending.TitleOnly ? "" : pending.Text; // Already capped at enqueue
+                var body = config.TitleOnly ? "" : pending.Text; // Already capped at enqueue
                 var app = pending.App; // Already capped at enqueue
 
                 // Build the notification payload
@@ -172,6 +195,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     window.Held = 0;
                 }
             }
+            foreach (var app in _burstWindows.Where(w => w.Value.Times.Count == 0 && w.Value.Held == 0).Select(w => w.Key).ToList())
+                _burstWindows.Remove(app);
         }
     }
 
@@ -225,20 +250,17 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     // Continuation of a Notify call
                     _lineBuffer.Add(line);
 
-                    // Only try to parse when we have enough lines for a complete Notify call (header + 8 args)
-                    if (_lineBuffer.Count >= 9)
+                    // The call is complete once its actions array has arrived; a body may span several lines
+                    var data = DesktopNotifications.ParseNotifyCall(_lineBuffer);
+                    if (data is not null)
                     {
-                        var data = DesktopNotifications.ParseNotifyCall(_lineBuffer);
-                        if (data is not null)
-                        {
-                            ProcessNotification(data);
-                            _lineBuffer.Clear();
-                        }
-                        // If we have too many lines without a complete call, clear buffer to avoid memory issues
-                        else if (_lineBuffer.Count > 20)
-                        {
-                            _lineBuffer.Clear();
-                        }
+                        _lineBuffer.Clear();
+                        ProcessNotification(data);
+                    }
+                    // If we have too many lines without a complete call, clear buffer to avoid memory issues
+                    else if (_lineBuffer.Count > MaxCallLines)
+                    {
+                        _lineBuffer.Clear();
                     }
                 }
             }
@@ -253,11 +275,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     private void ProcessNotification(NotificationData data)
     {
         var config = _config.Get().ComputerNotifications;
-        if (!config.Enabled) return;
-
         // Check allow-list BEFORE doing any file I/O (security: prevent path traversal)
-        if (!config.AllApps && !config.Apps.Contains(data.AppName, StringComparer.OrdinalIgnoreCase))
-            return;
+        if (!Allows(config, data.AppName)) return;
 
         var key = data.ReplacesId != 0 ? $"{data.AppName}-{data.ReplacesId}" : Guid.NewGuid().ToString();
 
@@ -280,7 +299,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             }
             
             // Queue the notification without icon (icon will be loaded later, off the dbus thread)
-            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, data.AppIcon, null, config.TitleOnly));
+            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, data.AppIcon));
         }
     }
 
@@ -310,22 +329,25 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             if (fileInfo.Length > NotificationIcon.MaxBytes)
                 return null;
             
-            // Read with a size limit, outside any lock
-            var maxRead = NotificationIcon.MaxBytes + 1;
-            using (var stream = File.OpenRead(path))
+            // Read with a size limit, outside any lock. On Linux the file is opened without blocking and without
+            // following a link: opening a FIFO for reading would otherwise wait for a writer and stall the worker.
+            // A FIFO or a socket can't seek, so it is refused before anything is read from it.
+            using var handle = OpenForIcon(path);
+            if (handle is null || handle.IsInvalid) return null;
+            using var stream = new FileStream(handle, FileAccess.Read, 1);
+            if (!stream.CanSeek) return null;
+            var bytes = new byte[NotificationIcon.MaxBytes + 1];
+            var total = 0;
+            while (total < bytes.Length)
             {
-                var bytes = new byte[maxRead];
-                var bytesRead = stream.Read(bytes, 0, maxRead);
-                if (bytesRead < bytes.Length)
-                {
-                    var trimmed = new byte[bytesRead];
-                    Array.Copy(bytes, trimmed, bytesRead);
-                    bytes = trimmed;
-                }
-                
-                // Validate it's a small PNG
-                return NotificationIcon.IsSmallPng(bytes) ? bytes : null;
+                var read = stream.Read(bytes, total, bytes.Length - total);
+                if (read <= 0) break;
+                total += read;
             }
+            if (total > NotificationIcon.MaxBytes) return null;
+            var png = bytes.AsSpan(0, total).ToArray();
+            // Validate it's a small PNG
+            return NotificationIcon.IsSmallPng(png) ? png : null;
         }
         catch
         {
@@ -333,11 +355,18 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         }
     }
 
-    /// <summary>Called when the listener ends.</summary>
-    public void OnListenerEnded()
+    private static SafeFileHandle? OpenForIcon(string path)
     {
-        if (_listener is not null) _listener.OnWatcherEnded();
+        if (!OperatingSystem.IsLinux()) return File.OpenHandle(path, FileMode.Open, FileAccess.Read);
+        // O_NOFOLLOW differs between architectures; O_NONBLOCK and O_CLOEXEC are the same on the ones .NET runs on
+        var noFollow = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm ? 0x8000 : 0x20000;
+        const int ONonBlock = 0x800, OCloExec = 0x80000;
+        var fd = open(path, ONonBlock | OCloExec | noFollow);
+        return fd < 0 ? null : new SafeFileHandle(fd, ownsHandle: true);
     }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int open(string path, int flags);
 
     public void Dispose()
     {
@@ -353,7 +382,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         public long HeldSince;
     }
 
-    private sealed record PendingNotification(string App, string Title, string Text, string Key, uint ReplacesId, string AppIcon, byte[]? IconBytes, bool TitleOnly);
+    private sealed record PendingNotification(string App, string Title, string Text, string Key, uint ReplacesId, string AppIcon);
 }
 
 /// <summary>Extension method to get or create a value in a dictionary.</summary>

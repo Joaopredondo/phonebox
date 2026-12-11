@@ -16,73 +16,80 @@ internal sealed partial class DesktopNotifications : IDisposable
     /// <summary>The dbus-monitor match: only Notify method calls on the Notifications interface.</summary>
     internal const string NotifyMatch = "type='method_call',interface='org.freedesktop.Notifications',member='Notify',eavesdrop='true'";
 
-    private readonly string? _monitorPath;
     private readonly Action<string> _onLine;
-    private readonly Action _onEnded;
     private readonly Lock _gate = new();
     private IDisposable? _watcher;
+    private long _generation;
     private long _endedAt = long.MinValue / 2;
 
     /// <summary>
     /// Tries to create a D-Bus notifications listener on Linux. Returns null on non-Linux or when dbus-monitor is not available.
     /// </summary>
     /// <param name="onLine">Called for each line of output from the monitor process.</param>
-    /// <param name="onEnded">Called when the monitor process ends.</param>
-    public static DesktopNotifications? TryCreate(Action<string> onLine, Action onEnded)
+    public static DesktopNotifications? TryCreate(Action<string> onLine)
     {
         if (!OperatingSystem.IsLinux()) return null;
         var monitor = Sh.Which("dbus-monitor");
         if (monitor is null) return null;
 
-        return new DesktopNotifications(monitor, onLine, onEnded);
+        return new DesktopNotifications((line, ended) => Watch(monitor, line, ended), onLine);
     }
 
-    private DesktopNotifications(string monitorPath, Action<string> onLine, Action onEnded)
+    /// <param name="listen">Starts a watcher: lines to the first callback, the second when it ends by itself.</param>
+    /// <param name="onLine">Called for each line of output from the monitor process.</param>
+    internal DesktopNotifications(Func<Action<string>, Action, IDisposable?> listen, Action<string> onLine)
     {
-        _monitorPath = monitorPath;
+        _listen = listen;
         _onLine = onLine;
-        _onEnded = onEnded;
-        _listen = (line, ended) => Watch(monitorPath, line, ended);
     }
 
     private readonly Func<Action<string>, Action, IDisposable?> _listen;
 
+    /// <summary>The clock for the retry wait; tests set it.</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
     /// <summary>True while the listener is running.</summary>
-    public bool IsRunning => _watcher is not null;
+    public bool IsRunning { get { lock (_gate) return _watcher is not null; } }
 
     /// <summary>
-    /// Starts the listener. Does nothing if it is already running. Returns true if it was started or was already running.
+    /// Starts the listener. Does nothing if it is already running, or if it ended by itself less than
+    /// <see cref="RetryMs"/> ago. Returns true if it is running.
     /// </summary>
     public bool Start()
     {
         lock (_gate)
         {
-            var now = Environment.TickCount64;
-            if (_watcher is null && now - _endedAt >= RetryMs)
+            if (_watcher is null && Clock() - _endedAt >= RetryMs)
             {
-                _watcher = _listen(_onLine, _onEnded);
-                return _watcher is not null;
+                var generation = ++_generation;
+                _watcher = _listen(_onLine, () => OnWatcherEnded(generation));
             }
             return _watcher is not null;
         }
     }
 
-    /// <summary>Stops the listener.</summary>
+    /// <summary>Stops the listener. A stop asked for here does not count as an end for the retry wait.</summary>
     public void Stop()
     {
         lock (_gate)
         {
+            _generation++; // the stopped watcher's end callback is stale from here on
             _watcher?.Dispose();
             _watcher = null;
         }
     }
 
-    /// <summary>Called when the watcher ends (by itself or because we stopped it).</summary>
-    internal void OnWatcherEnded()
+    /// <summary>
+    /// The watcher of <paramref name="generation"/> ended by itself. Ignored when it was stopped here or replaced since,
+    /// so a late callback cannot drop a newer watcher (which Stop could then no longer reach).
+    /// </summary>
+    internal void OnWatcherEnded(long generation)
     {
         lock (_gate)
         {
-            _endedAt = Environment.TickCount64;
+            if (generation != _generation || _watcher is null) return;
+            _endedAt = Clock();
+            _watcher.Dispose();
             _watcher = null;
         }
     }
@@ -131,64 +138,69 @@ internal sealed partial class DesktopNotifications : IDisposable
     }
 
     /// <summary>
-    /// Parses a set of dbus-monitor lines for a Notify call and returns the app_name, replaces_id, app_icon, summary, body.
-    /// dbus-monitor outputs each argument on a separate line after the method call header.
-    /// Notify signature: string app_name, uint32 replaces_id, string app_icon, string summary, string body, array:byte actions, dict:hint, int32 expire_timeout
+    /// Parses the dbus-monitor lines of one Notify call: app_name, replaces_id, app_icon, summary and body.
+    /// Notify's signature is (string app_name, uint32 replaces_id, string app_icon, string summary, string body,
+    /// array actions, dict hints, int32 expire_timeout). dbus-monitor prints each top-level argument on its own line,
+    /// indented the same way, and prints a string's value raw between <c>string "</c> and a final <c>"</c>: quotes and
+    /// backslashes are not escaped, and a newline in the value continues on the next line without indentation. So a
+    /// string runs until the line where the next argument starts. Returns null until the actions array has arrived.
     /// </summary>
     /// <param name="lines">All lines of the Notify call (header + arguments).</param>
     public static NotificationData? ParseNotifyCall(IReadOnlyList<string> lines)
     {
-        // Need at least: header + 8 arguments
-        if (lines.Count < 9) return null;
-
-        // First line should be the method call header
+        if (lines.Count < 2) return null;
         var header = lines[0];
         if (!header.Contains("member=Notify") || !header.Contains("interface=org.freedesktop.Notifications"))
             return null;
 
-        // Collect string arguments and uint32
-        var stringArgs = new List<string>();
-        uint replacesId = 0;
+        // the first argument fixes the indentation every top-level argument line has
+        var first = StringStart().Match(lines[1]);
+        if (!first.Success) return null;
+        var indent = first.Groups[1].Value;
 
-        for (int i = 1; i < lines.Count; i++)
-        {
-            var line = lines[i].Trim();
-            if (line.StartsWith("string \""))
-            {
-                var match = StringArgument().Match(line);
-                if (match.Success) stringArgs.Add(UnescapeString(match.Groups[1].Value));
-            }
-            else if (line.StartsWith("uint32 "))
-            {
-                var match = UInt32Value().Match(line);
-                if (match.Success && uint.TryParse(match.Groups[1].Value, out var id))
-                    replacesId = id;
-            }
-        }
+        // app_name: from line 1 up to the uint32 line
+        var idLine = -1;
+        for (var i = 2; i < lines.Count; i++)
+            if (lines[i].StartsWith(indent + "uint32 ", StringComparison.Ordinal) && UInt32Value().Match(lines[i]) is { Success: true }) { idLine = i; break; }
+        if (idLine < 0) return null;
+        if (!uint.TryParse(UInt32Value().Match(lines[idLine]).Groups[1].Value, out var replacesId)) return null;
 
-        // Notify has 5 string arguments: app_name, app_icon, summary, body, and then others
-        // We need at least app_name, app_icon, summary, body (4 string args)
-        if (stringArgs.Count < 4) return null;
+        // app_icon, summary, body: from after the uint32 line up to the actions array
+        var arrayLine = -1;
+        for (var i = idLine + 1; i < lines.Count; i++)
+            if (lines[i].StartsWith(indent + "array", StringComparison.Ordinal)) { arrayLine = i; break; }
+        if (arrayLine < 0) return null;
 
-        return new NotificationData(stringArgs[0], replacesId, stringArgs[1], stringArgs[2], stringArgs[3]);
+        var starts = new List<int>();
+        for (var i = idLine + 1; i < arrayLine; i++)
+            if (lines[i].StartsWith(indent + "string \"", StringComparison.Ordinal)) starts.Add(i);
+        // a body line of its own can look like an argument: the first two starts are app_icon and summary, the rest is body
+        if (starts.Count < 3 || starts[0] != idLine + 1) return null;
+
+        var appName = StringValue(lines, 1, idLine, indent);
+        var appIcon = StringValue(lines, starts[0], starts[1], indent);
+        var summary = StringValue(lines, starts[1], starts[2], indent);
+        var body = StringValue(lines, starts[2], arrayLine, indent);
+        if (appName is null || appIcon is null || summary is null || body is null) return null;
+        return new NotificationData(appName, replacesId, appIcon, summary, body);
     }
 
-    /// <summary>Unescapes D-Bus string escapes: \\\\ -> \ and \\" -> ".</summary>
-    private static string UnescapeString(string value)
+    /// <summary>The raw value of the string argument on lines [from, to): the lines joined with newlines, without the
+    /// leading <c>string "</c> and the final quote.</summary>
+    private static string? StringValue(IReadOnlyList<string> lines, int from, int to, string indent)
     {
-        // Use placeholder approach to handle \\ before \"
-        // First replace \\ with a placeholder, then \", then restore \ from placeholder
-        const char placeholder = '\x0001';
-        var temp = value.Replace("\\\\", placeholder.ToString());
-        temp = temp.Replace("\\\"", "\"");
-        temp = temp.Replace(placeholder.ToString(), "\\");
-        return temp;
+        var prefix = indent + "string \"";
+        if (to <= from || !lines[from].StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var text = string.Join("\n", Enumerable.Range(from, to - from).Select(i => lines[i]))[prefix.Length..];
+        text = text.TrimEnd(' ', '\t', '\r');
+        if (!text.EndsWith('"')) return null;
+        return text[..^1];
     }
 
-    [GeneratedRegex("""^\s*string \"((?:[^\"\\]|\\.)*)"\s*$""")]
-    private static partial Regex StringArgument();
+    [GeneratedRegex("^(\\s*)string \"")]
+    private static partial Regex StringStart();
 
-    [GeneratedRegex("""uint32\s+(\d+)""")]
+    [GeneratedRegex("""^\s*uint32\s+(\d+)\s*$""")]
     private static partial Regex UInt32Value();
 }
 
