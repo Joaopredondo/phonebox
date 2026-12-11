@@ -548,7 +548,7 @@ public sealed class LanConfig
     /// <summary>Also accept the phone over Wi-Fi (HTTPS + token, paired over USB). Requires an agent restart.</summary>
     public bool Enabled { get; set; }
     public int Port { get; set; } = 8766;
-    /// <summary>Extra private IPv4 addresses to offer to paired phones, after automatically detected addresses.</summary>
+    /// <summary>Extra private IPv4 addresses offered to paired phones before the detected ones (at most 6, see <see cref="Lan.MaxExtraHosts"/>).</summary>
     public List<string> ExtraHosts { get; set; } = [];
     /// <summary>Shared secret handed to the phone over USB. Empty = generate a new one (forces re-pairing).</summary>
     public string? Token { get; set; }

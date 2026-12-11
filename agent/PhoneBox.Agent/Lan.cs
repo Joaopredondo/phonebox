@@ -106,6 +106,13 @@ public static class Lan
             || (b[0] == 100 && b[1] is >= 64 and <= 127);
     }
 
+    /// <summary>The phone reads at most this many addresses from the pairing details.</summary>
+    internal const int MaxHosts = 8;
+
+    /// <summary>Configured extras kept, so at least two detected addresses still fit within <see cref="MaxHosts"/>.</summary>
+    internal const int MaxExtraHosts = 6;
+
+    /// <summary>The configured extra addresses: private LAN and Tailscale IPv4 only, without duplicates, at most <see cref="MaxExtraHosts"/>.</summary>
     internal static List<string> NormalizeExtraHosts(IEnumerable<string>? hosts)
     {
         var result = new List<string>();
@@ -115,19 +122,21 @@ public static class Lan
             if (!IPAddress.TryParse(host.Trim(), out var address) || !AcceptedExtraAddress(address)) continue;
             var normalized = address.ToString();
             if (!result.Contains(normalized)) result.Add(normalized);
-            if (result.Count == 8) break;
+            if (result.Count == MaxExtraHosts) break;
         }
         return result;
     }
 
+    /// <summary>
+    /// The addresses offered to the phone: the configured extras first (at most <see cref="MaxExtraHosts"/>), then the
+    /// detected private LAN addresses, then Tailscale, at most <see cref="MaxHosts"/> in all. The extras never fill the
+    /// whole list, so a detected address is always offered when there is one.
+    /// </summary>
     internal static IReadOnlyList<string> MergeAddresses(IReadOnlyList<string> lan,
-        IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts)
-    {
-        var result = NormalizeExtraHosts(extraHosts).Concat(lan).Concat(tailscale).Distinct().ToList();
-        return result;
-    }
+        IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts) =>
+        NormalizeExtraHosts(extraHosts).Concat(lan).Concat(tailscale).Distinct().Take(MaxHosts).ToList();
 
-    /// <summary>Addresses the phone can try: private LAN IPv4 addresses, Tailscale (100.64.0.0/10), then configured extras.</summary>
+    /// <summary>Addresses the phone can try: configured extras, then private LAN IPv4 addresses, then Tailscale (100.64.0.0/10).</summary>
     public static IReadOnlyList<string> Addresses(IEnumerable<string>? extraHosts = null)
     {
         var lan = new List<string>();
