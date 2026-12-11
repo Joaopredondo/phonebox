@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Leave AOD with a TV remote or keyboard (#1370, [Kiddo4993](https://github.com/Kiddo4993))**: on the night
+  screen an arrow, Enter, Space, Escape or Backspace shows and focuses the **Exit AOD** pill, and a second Enter, Escape
+  or Android Back leaves AOD, instead of doing nothing or opening the overview behind it. Part of #1321.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
