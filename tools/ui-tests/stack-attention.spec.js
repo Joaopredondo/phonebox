@@ -104,6 +104,18 @@ test('a dot still shows another card while one asks, and rotation waits until it
   await expect(page.locator('.stack-item').nth(0)).not.toHaveClass(/active/);
 });
 
+test('an attention-only card picked by hand that lets go gives way to the card that still asks', async ({ page }) => {
+  await layout(page, [{ id: 'cpu', type: 'stat', options: { metric: 'cpu' } }, html('first'), html('second', { attentionOnly: true }), { id: 'clock', type: 'clock' }]);
+  const first = await card(page, 0), second = await card(page, 1);
+  await first.evaluate(() => phonebox.attention(true));
+  await second.evaluate(() => phonebox.attention(true));
+  await expect(page.locator('.stack-item').nth(1)).toHaveClass(/active/);
+  await page.locator('.stack-dot').nth(2).click();
+  await expect(page.locator('.stack-item').nth(2)).toHaveClass(/active/);
+  await second.evaluate(() => phonebox.attention(false));
+  await expect(page.locator('.stack-item').nth(1)).toHaveClass(/active/);
+});
+
 test('outside a stack the call does nothing', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/panel/style.css');

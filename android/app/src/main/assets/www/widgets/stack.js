@@ -236,8 +236,9 @@ W.stack = {
         if (shownable(children[shownBefore])) show(shownBefore, 'prev');
         lastRotate = Date.now();
       }
-      // an "only when it asks" card that let go while it was shown gives way to the next card
-      if (!shownable(children[currentIndex])) step('next');
+      // an "only when it asks" card that let go while it was shown gives way to the card that still asks, if any,
+      // else to the next card
+      if (!shownable(children[currentIndex])) { if (first >= 0) show(first, 'next'); else step('next'); }
       syncDots();
     }
 
