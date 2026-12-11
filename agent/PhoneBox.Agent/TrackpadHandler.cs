@@ -160,7 +160,7 @@ public static class TrackpadHandler
 
         Action? onPoke = stillAuthorized is null ? null : CheckAuth;
         if (onPoke is not null) StateSignal.Changed += onPoke;
-        using var watch = stillAuthorized is null ? null : new Timer(_ => CheckAuth(), null, 500, 500);
+        using var watch = stillAuthorized is null ? null : new System.Threading.Timer(_ => CheckAuth(), null, 500, 500);
 
         try
         {
