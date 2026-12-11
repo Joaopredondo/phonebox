@@ -60,7 +60,7 @@ test('a computer-origin notification is shown but not stored', async ({ page }) 
   expect(stored[0].transient).toBeUndefined();
 });
 
-test('clearing the inbox removes only non-transient notifications from storage', async ({ page }) => {
+test('clearing the inbox removes the computer notifications too', async ({ page }) => {
   await openPanel(page, [{ type: 'inbox' }]);
 
   // Add a normal notification
@@ -78,11 +78,12 @@ test('clearing the inbox removes only non-transient notifications from storage',
   const clearBtn = page.locator('.w-inbox .mini-btn');
   await clearBtn.click();
 
-  // Only transient (computer) notification should remain in D.notes
+  // Clear empties the list, the computer's session-only notifications included
   await expect.poll(async () => page.evaluate(async () => {
     const main = await import('/panel/main.js');
-    return main.D.notes.map((n) => ({ title: n.title, transient: n.transient }));
-  })).toEqual([{ title: 'Computer', transient: true }]);
+    return main.D.notes.length;
+  })).toBe(0);
+  await expect(page.locator('.w-inbox .ib-i')).toHaveCount(0);
 
   // Storage should be empty (all non-transient notes cleared)
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('notes') || '[]'))).toEqual([]);
@@ -155,6 +156,19 @@ test('persisted notes are not evicted by computer notifications', async ({ page 
   // Computer notifications should be in memory (transient)
   const transientInMemory = inMemoryNotes.filter(n => n.transient);
   expect(transientInMemory.length).toBe(10);
+});
+
+test('the computer notifications kept for the session are capped', async ({ page }) => {
+  await openPanel(page, [{ type: 'inbox' }]);
+  await page.evaluate(async () => {
+    const main = await import('/panel/main.js');
+    main.handleEvent({ kind: 'notify', data: { title: 'Saved', text: 'Normal note', vibrate: false } });
+    for (let i = 0; i < 45; i++) main.handleEvent({ kind: 'notify', data: { title: `Computer ${i}`, text: '', source: 'computer', vibrate: false } });
+  });
+  const notes = await page.evaluate(async () => (await import('/panel/main.js')).D.notes.map((n) => n.title));
+  expect(notes.filter((t) => t.startsWith('Computer')).length).toBe(30);
+  expect(notes[0]).toBe('Computer 44'); // the newest are kept
+  expect(notes).toContain('Saved'); // a saved note is not pushed out by them
 });
 
 test('transient notes are not persisted', async ({ page }) => {

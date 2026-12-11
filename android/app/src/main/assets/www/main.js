@@ -1908,17 +1908,12 @@ export function handleNotify(d) {
   const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
   if (isComputer) note.transient = true;
   D.notes.unshift(note);
+  // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
   const result = [];
-  let nonTransientCount = 0;
+  let kept = 0;
+  let keptTransient = 0;
   for (const n of D.notes) {
-    if (!n.transient) {
-      if (nonTransientCount < 30) {
-        result.push(n);
-        nonTransientCount++;
-      }
-    } else {
-      result.push(n);
-    }
+    if (n.transient ? keptTransient++ < 30 : kept++ < 30) result.push(n);
   }
   D.notes = result;
   store.set('notes', D.notes.filter((n) => !n.transient));
