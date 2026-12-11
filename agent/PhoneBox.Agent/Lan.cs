@@ -130,11 +130,18 @@ public static class Lan
     /// <summary>
     /// The addresses offered to the phone: the configured extras first (at most <see cref="MaxExtraHosts"/>), then the
     /// detected private LAN addresses, then Tailscale, at most <see cref="MaxHosts"/> in all. The extras never fill the
-    /// whole list, so a detected address is always offered when there is one.
+    /// whole list, so a detected address is always offered when there is one, and a detected Tailscale address keeps the
+    /// last place when the LAN addresses would push it out: a phone away from home may reach only that one.
     /// </summary>
     internal static IReadOnlyList<string> MergeAddresses(IReadOnlyList<string> lan,
-        IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts) =>
-        NormalizeExtraHosts(extraHosts).Concat(lan).Concat(tailscale).Distinct().Take(MaxHosts).ToList();
+        IReadOnlyList<string> tailscale, IEnumerable<string>? extraHosts)
+    {
+        var extras = NormalizeExtraHosts(extraHosts);
+        var detected = lan.Concat(tailscale).Where(a => !extras.Contains(a)).Distinct().Take(MaxHosts - extras.Count).ToList();
+        var vpn = tailscale.FirstOrDefault(a => !extras.Contains(a));
+        if (vpn is not null && detected.Count > 1 && !detected.Contains(vpn)) detected[^1] = vpn;
+        return extras.Concat(detected).ToList();
+    }
 
     /// <summary>Addresses the phone can try: configured extras, then private LAN IPv4 addresses, then Tailscale (100.64.0.0/10).</summary>
     public static IReadOnlyList<string> Addresses(IEnumerable<string>? extraHosts = null)

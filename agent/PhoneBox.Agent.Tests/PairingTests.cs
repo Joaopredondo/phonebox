@@ -39,7 +39,7 @@ public sealed class PairingTests
         string[] extras = ["10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.1.0.5", "10.1.0.6", "10.1.0.7", "10.1.0.8"];
         var hosts = Lan.MergeAddresses(["192.168.1.10", "192.168.2.10"], ["100.64.0.10"], extras);
         Assert.Equal(Lan.MaxHosts, hosts.Count);
-        Assert.Equal(["10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.1.0.5", "10.1.0.6", "192.168.1.10", "192.168.2.10"], hosts);
+        Assert.Equal(["10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.1.0.5", "10.1.0.6", "192.168.1.10", "100.64.0.10"], hosts);
         Assert.Contains("10.1.0.1", hosts);
         Assert.Contains("192.168.1.10", hosts);
 
@@ -49,6 +49,18 @@ public sealed class PairingTests
         Assert.Equal(Lan.MaxHosts, h.Split(',').Length);
         Assert.Contains("192.168.1.10", h);
         Assert.Contains("10.1.0.1", h);
+    }
+
+    [Fact]
+    public void ADetectedTailscaleAddressKeepsTheLastPlaceWhenTheListIsFull()
+    {
+        string[] extras = ["10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.1.0.5", "10.1.0.6"];
+        var hosts = Lan.MergeAddresses(["192.168.1.10", "192.168.2.10"], ["100.64.0.10"], extras);
+        Assert.Equal(["10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.1.0.5", "10.1.0.6", "192.168.1.10", "100.64.0.10"], hosts);
+
+        // a Tailscale address already among the extras takes no second place
+        var listed = Lan.MergeAddresses(["192.168.1.10", "192.168.2.10"], ["100.64.0.10"], ["100.64.0.10"]);
+        Assert.Equal(["100.64.0.10", "192.168.1.10", "192.168.2.10"], listed);
     }
 
     [Fact]
