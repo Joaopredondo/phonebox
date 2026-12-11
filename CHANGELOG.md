@@ -10,6 +10,10 @@
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
   another way there, and the container-unit fill-in also covers such fallbacks.
+- **Command Code sessions (#1539, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions widget can
+  show recent Command Code sessions (**Settings › General › Command Code sessions**, off by default), read from the
+  transcript files under `~/.commandcode/projects`: status, times and a short name, never prompts, replies or tool
+  arguments; titles only with **Show Command Code session titles on the phone**. Turning it off forgets what was read.
 - **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
   when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
   **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly

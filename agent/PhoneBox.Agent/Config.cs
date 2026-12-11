@@ -80,6 +80,14 @@ public sealed class AgentConfig
     /// under ~/.minimax/v2/sessions; nothing is asked of the network.</summary>
     [JsonPropertyName("minimaxCode")]
     public MiniMaxCodeConfig MiniMaxCode { get; set; } = new();
+    /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
+    /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
+    [JsonPropertyName("commandCode")]
+    public CommandCodeConfig CommandCode { get; set; } = new();
+    /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
+    /// Cline writes in its own data folder; nothing is asked of the network.</summary>
+    [JsonPropertyName("cline")]
+    public ClineConfig Cline { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -704,6 +712,15 @@ public sealed class MiniMaxCodeConfig
     public bool ShareSessionTitles { get; set; }
 }
 
+public sealed class CommandCodeConfig
+{
+    /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
+    /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
 public sealed class VibeConfig
 {
     /// <summary>Show recent Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
@@ -720,6 +737,15 @@ public sealed class VibeConfig
     /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
     [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
     public int TimeoutSec { get; set; } = 90;
+}
+
+public sealed class ClineConfig
+{
+    /// <summary>Show recent Cline sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Cline session's title on the phone. The title is the one Cline wrote for the session, or
+    /// its first question, so it stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
+    public bool ShareSessionTitles { get; set; }
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
@@ -1550,7 +1576,9 @@ public sealed partial class ConfigStore(string path)
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.Zcode ??= new(); // a hand-edited "zcode": null must not break the session monitor
         c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
+        c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
+        c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);

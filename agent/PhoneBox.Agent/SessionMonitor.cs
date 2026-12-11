@@ -45,6 +45,8 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Vibe (opt-in): recent sessions from Mistral Vibe's unified session store ($VIBE_HOME/logs/session/unified/ or ~/.vibe/logs/session/unified/)
 ///  - zcode (opt-in): recent sessions from the agent folders under ~/.zcode/cli/agents
 ///  - MiniMax Code (opt-in): recent sessions from the dated session folders under ~/.minimax/v2/sessions
+///  - Command Code (opt-in): recent sessions from the transcript files under ~/.commandcode/projects
+///  - Cline (opt-in): recent sessions from Cline's own session store (CLINE_SESSION_DATA_DIR or ~/.cline/data/sessions)
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
@@ -103,7 +105,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var vibe = config?.Get().Vibe.ShareSessionTitles ?? false;
         var zcode = config?.Get().Zcode.ShareSessionTitles ?? false;
         var minimaxCode = config?.Get().MiniMaxCode.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell && vibe && zcode && minimaxCode && workbuddy) return all;
+        var commandCode = config?.Get().CommandCode.ShareSessionTitles ?? false;
+        var cline = config?.Get().Cline.ShareSessionTitles ?? false;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe && zcode && minimaxCode && commandCode && cline && workbuddy) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -114,6 +118,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "vibe" when !vibe => s with { Title = null },
             "zcode" when !zcode => s with { Title = null, Name = s.UntitledName ?? s.Name },
             "minimax-code" when !minimaxCode => s with { Title = null, Name = s.UntitledName ?? s.Name },
+            "commandcode" when !commandCode => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
+            "cline" when !cline => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "workbuddy" when !workbuddy => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             _ => s,
         }).ToList();
@@ -204,6 +210,28 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             {
                 try { list.AddRange(ReadMiniMaxCode(titles: config!.Get().MiniMaxCode.ShareSessionTitles)); }
                 catch (Exception ex) { log.LogDebug("minimax code sessions: {Msg}", ex.Message); }
+            }
+            // Command Code sessions are off until Settings › General › Command Code sessions is enabled.
+            if (config?.Get().CommandCode.Sessions == true)
+            {
+                try { list.AddRange(ReadCommandCode(titles: config!.Get().CommandCode.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("command code sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                // the switch is off: the store is not walked at all, so what was read is forgotten
+                ClearCommandCodeCache();
+            }
+            // Cline sessions are off until Settings › General › Cline sessions is enabled.
+            if (config?.Get().Cline.Sessions == true)
+            {
+                try { list.AddRange(ReadCline(titles: config!.Get().Cline.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("cline sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                // The setting is off: what was read is forgotten, as the privacy page promises.
+                ClearClineCache();
             }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();
