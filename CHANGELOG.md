@@ -20,6 +20,11 @@
   limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
   in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
   longer shows its token on the command line, is not fixed yet.
+- **zcode and MiniMax Code sessions (#1523, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions
+  widget can show recent zcode sessions (from `~/.zcode/cli/agents`) and MiniMax Code sessions (from
+  `~/.minimax/v2/sessions`), each behind its own switch in **Settings › General › AI sessions** (off by default):
+  status, times, tokens and a short name, never prompts, replies or tool arguments; titles only while their own
+  **Show … session titles on the phone** is on. Turning a switch off forgets what was read.
 - **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
   Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
   Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
