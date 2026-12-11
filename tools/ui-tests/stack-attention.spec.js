@@ -116,6 +116,14 @@ test('an attention-only card picked by hand that lets go gives way to the card t
   await expect(page.locator('.stack-item').nth(1)).toHaveClass(/active/);
 });
 
+test('a card that shows a web address cannot be attention-only, so it is not hidden for good', async ({ page }) => {
+  await page.route('https://example.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>web</p>' }));
+  await layout(page, [{ id: 'cpu', type: 'stat', options: { metric: 'cpu' } }, { id: 'web', type: 'html', attentionOnly: true, options: { url: 'https://example.com/' } }]);
+  await expect(page.locator('.stack-dot:not([hidden])')).toHaveCount(2);
+  await page.locator('.stack-dot').nth(1).click();
+  await expect(page.locator('.stack-item').nth(1)).toHaveClass(/active/);
+});
+
 test('outside a stack the call does nothing', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/panel/style.css');
