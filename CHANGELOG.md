@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hermes Agent sessions (#1373, [d0blon](https://github.com/d0blon))**: the AI sessions widget can list recent
+  Hermes Agent sessions (Settings › Hermes sessions, off by default). The agent opens Hermes' SQLite stores read-only
+  and keeps only session metadata and token counters; titles reach the phone only with "Show Hermes session titles"
+  on, and messages, prompts, replies and tool arguments are never shown, stored or sent.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as

@@ -1218,14 +1218,14 @@ W.sessions = {
       document.body.append(backdrop);
       close.focus();
       document.addEventListener('keydown', onKey);
-      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, misses: 0, dismiss };
+      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
     };
     return {
-      update(kind) {
+      update() {
         const sessions = D.work?.sessions;
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; if (openDetail) { const d = openDetail; openDetail = null; d.dismiss(); } return; }
+        if (!sessions) { if (light) light.hidden = true; return; }
         // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
         // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
         // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
@@ -1304,22 +1304,12 @@ W.sessions = {
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
         // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
-        // removed (title sharing turned off) closes the dialog instead of keeping the stale title
+        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
+        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
         if (openDetail) {
           const s = sessions.find((x) => x.id === openDetail.id);
-          if (!s) {
-            // A tool can leave a session out of one refresh while it rewrites its file (Claude discovery does).
-            // Keep the dialog, its conversation poll and its scroll position through that, and close it only when a
-            // later work frame still has no such session: that is a removal or the sharing switch going off.
-            if (kind === 'work') openDetail.misses += 1;
-            if (openDetail.misses > 1) { const d = openDetail; openDetail = null; d.dismiss(); }
-          } else if (openDetail.hadTitle && !s.title) {
-            const d = openDetail; openDetail = null; d.dismiss();
-          } else {
-            openDetail.misses = 0;
-            openDetail.titleEl.textContent = titleOf(s);
-            openDetail.hadTitle = !!s.title;
-          }
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
         }
       },
     };
